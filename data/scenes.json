@@ -1,0 +1,98 @@
+[
+  {
+    "id": "d",
+    "name": "d",
+    "entries": [
+      {
+        "targetType": "device",
+        "targetId": "desk",
+        "effectId": "rainbow_cycle",
+        "params": {
+          "brightness": 1,
+          "speed": 0.6,
+          "color": "#51e114",
+          "tail": 0.2,
+          "spacing": 3,
+          "reverse": false,
+          "mirror": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "testing ",
+    "name": "fp chromance test",
+    "entries": [
+      {
+        "targetType": "virtual",
+        "targetId": "fp",
+        "effectId": "solid",
+        "params": {
+          "color": "#ffffff",
+          "brightness": 1
+        }
+      },
+      {
+        "targetType": "virtual",
+        "targetId": "f1",
+        "effectId": "rainbow_cycle",
+        "params": {
+          "speed": 0.2,
+          "saturation": 1,
+          "brightness": 1,
+          "reverse": false,
+          "mirror": false
+        }
+      },
+      {
+        "targetType": "virtual",
+        "targetId": "f2",
+        "effectId": "color_wipe",
+        "params": {
+          "color": "#00ff88",
+          "backColor": "#000000",
+          "speed": 0.8,
+          "pingpong": true,
+          "reverse": false,
+          "mirror": true,
+          "brightness": 1
+        }
+      },
+      {
+        "targetType": "virtual",
+        "targetId": "f3",
+        "effectId": "noise_flow",
+        "params": {
+          "speed": 0.4,
+          "scale": 0.9,
+          "colorA": "#ff0000",
+          "colorB": "#1e00ff",
+          "brightness": 1
+        }
+      },
+      {
+        "targetType": "virtual",
+        "targetId": "c1",
+        "effectId": "rainbow_cycle",
+        "params": {
+          "speed": 0.2,
+          "saturation": 1,
+          "brightness": 1,
+          "reverse": false,
+          "mirror": true
+        }
+      },
+      {
+        "targetType": "virtual",
+        "targetId": "c2",
+        "effectId": "fire",
+        "params": {
+          "intensity": 0.6,
+          "cooling": 0.45,
+          "flameHeight": 0.7,
+          "brightness": 1
+        }
+      }
+    ]
+  }
+]

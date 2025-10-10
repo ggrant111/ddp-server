@@ -1,0 +1,14 @@
+[
+  {
+    "name": "gf",
+    "enabled": true,
+    "sceneId": "gf",
+    "targetType": null,
+    "targetId": null,
+    "effectId": null,
+    "params": {},
+    "mode": "once",
+    "onceAt": null,
+    "id": "ggf"
+  }
+]

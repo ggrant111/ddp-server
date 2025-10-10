@@ -1,0 +1,20 @@
+[
+  {
+    "id": "desk",
+    "name": "Desk",
+    "ip": "192.168.1.15",
+    "numLeds": 50
+  },
+  {
+    "id": "Chromance",
+    "name": "Office",
+    "ip": "192.168.1.30",
+    "numLeds": 590
+  },
+  {
+    "id": "Fireplace",
+    "name": "Fireplace",
+    "ip": "192.168.1.71",
+    "numLeds": 480
+  }
+]

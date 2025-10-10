@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DDP Virtual Bridge — Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>DDP Virtual Bridge</h1>
+    <div class="status" id="health">checking…</div>
+  </header>
+
+  <main>
+    <section>
+      <h2>Devices</h2>
+      <form id="device-form" class="card">
+        <div class="row">
+          <label>ID</label>
+          <input name="id" placeholder="strip1" required>
+        </div>
+        <div class="row">
+          <label>Name</label>
+          <input name="name" placeholder="Living Room">
+        </div>
+        <div class="row">
+          <label>IP</label>
+          <input name="ip" placeholder="192.168.1.50" required>
+        </div>
+        <div class="row">
+          <label>LEDs</label>
+          <input name="numLeds" type="number" min="1" placeholder="300" required>
+        </div>
+        <button type="submit">Add / Update Device</button>
+      </form>
+      <div id="devices" class="list"></div>
+    </section>
+
+    <section>
+      <h2>Virtual Devices</h2>
+      <form id="virtual-form" class="card">
+        <div class="row">
+          <label>ID</label>
+          <input name="id" placeholder="v-upper" required>
+        </div>
+        <div class="row">
+          <label>Name</label>
+          <input name="name" placeholder="Upper Wall">
+        </div>
+        <div class="row">
+          <label>Segments</label>
+          <div id="segments"></div>
+          <button id="add-seg" type="button">+ Add Segment</button>
+        </div>
+        <button type="submit">Add / Update Virtual</button>
+      </form>
+      <div id="virtuals" class="list"></div>
+    </section>
+
+    <section>
+      <h2>Test: Send Solid Color to Virtual</h2>
+      <form id="solid-form" class="card">
+        <div class="row">
+          <label>Virtual</label>
+          <select name="virtualId" id="solid-virtual"></select>
+        </div>
+        <div class="row">
+          <label>Color</label>
+          <input type="color" name="color" value="#ff0000">
+        </div>
+        <button type="submit">Send Solid</button>
+      </form>
+      <p class="hint">This will compute the total LEDs of the virtual and send a solid RGB payload across all mapped segments.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "123",
+    "name": "Test Virtual",
+    "segments": [
+      {
+        "deviceId": "desk",
+        "start": 1,
+        "stop": 20
+      }
+    ]
+  },
+  {
+    "id": "c1",
+    "name": "c1",
+    "segments": [
+      {
+        "deviceId": "Chromance",
+        "start": 1,
+        "stop": 224
+      }
+    ]
+  },
+  {
+    "id": "c2",
+    "name": "c2",
+    "segments": [
+      {
+        "deviceId": "Chromance",
+        "start": 400,
+        "stop": 590
+      }
+    ]
+  },
+  {
+    "id": "fp",
+    "name": "fp",
+    "segments": [
+      {
+        "deviceId": "Fireplace",
+        "start": 0,
+        "stop": 120
+      }
+    ]
+  },
+  {
+    "id": "f1",
+    "name": "f1",
+    "segments": [
+      {
+        "deviceId": "Fireplace",
+        "start": 120,
+        "stop": 240
+      }
+    ]
+  },
+  {
+    "id": "f2",
+    "name": "f2",
+    "segments": [
+      {
+        "deviceId": "Fireplace",
+        "start": 240,
+        "stop": 360
+      }
+    ]
+  },
+  {
+    "id": "f3",
+    "name": "f3",
+    "segments": [
+      {
+        "deviceId": "Fireplace",
+        "start": 360,
+        "stop": 480
+      }
+    ]
+  }
+]

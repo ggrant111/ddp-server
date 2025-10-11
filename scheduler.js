@@ -75,6 +75,7 @@ async function readState() {
   }
 }
 async function writeState(state) {
+  await ensureFiles();
   const tmp = STATE_FILE + ".tmp";
 
   try {
@@ -138,98 +139,102 @@ export function makeScheduler(
   let pendingStops = new Map(); // scheduleId -> timeoutId
 
   async function tick() {
-    const now = getNow();
-    const schedules = await readSchedules();
-    const state = await readState(); // { lastRun: {id: ts or 'YYYY-MM-DD'} }
-    state.lastRun = state.lastRun || {};
+    try {
+      const now = getNow();
+      const schedules = await readSchedules();
+      const state = await readState(); // { lastRun: {id: ts or 'YYYY-MM-DD'} }
+      state.lastRun = state.lastRun || {};
 
-    for (const s of schedules) {
-      if (!s.enabled) continue;
+      let stateChanged = false;
 
-      // decide if fire
-      let shouldFire = false;
-      if (s.mode === "once") {
-        if (!s.onceAt) continue;
-        const t = new Date(s.onceAt);
-        if (isNaN(t.getTime())) continue;
-        const fired = state.lastRun[s.id] ? true : false;
-        if (!fired && now >= t) shouldFire = true;
-      } else if (s.mode === "daily") {
-        if (!s.dailyTime) continue;
-        const [hh, mm] = s.dailyTime.split(":").map((x) => parseInt(x, 10));
-        const matchesTime =
-          now.getHours() === hh &&
-          now.getMinutes() === mm &&
-          now.getSeconds() === 0;
-        const allowsDay = Array.isArray(s.days)
-          ? s.days.includes(now.getDay())
-          : true;
-        if (matchesTime && allowsDay) {
-          const key = now.toISOString().slice(0, 10); // YYYY-MM-DD
-          const last = state.lastRun[s.id];
-          if (last !== key) shouldFire = true;
-        }
-      } else if (s.mode === "interval") {
-        const n = parseInt(s.intervalSec || 0, 10);
-        if (n > 0) {
-          const lastTs = state.lastRun[s.id] || 0;
-          const last = typeof lastTs === "number" ? lastTs : 0;
-          const nowSec = Math.floor(now.getTime() / 1000);
-          if (nowSec - last >= n) {
-            shouldFire = true;
+      for (const s of schedules) {
+        if (!s.enabled) continue;
+
+        // decide if fire
+        let shouldFire = false;
+        if (s.mode === "once") {
+          if (!s.onceAt) continue;
+          const t = new Date(s.onceAt);
+          if (isNaN(t.getTime())) continue;
+          const fired = state.lastRun[s.id] ? true : false;
+          if (!fired && now >= t) shouldFire = true;
+        } else if (s.mode === "daily") {
+          if (!s.dailyTime) continue;
+          const [hh, mm] = s.dailyTime.split(":").map((x) => parseInt(x, 10));
+          const matchesTime =
+            now.getHours() === hh &&
+            now.getMinutes() === mm &&
+            now.getSeconds() === 0;
+          const allowsDay = Array.isArray(s.days)
+            ? s.days.includes(now.getDay())
+            : true;
+          if (matchesTime && allowsDay) {
+            const key = now.toISOString().slice(0, 10); // YYYY-MM-DD
+            const last = state.lastRun[s.id];
+            if (last !== key) shouldFire = true;
           }
-        }
-      }
-
-      if (shouldFire) {
-        // apply effect or scene
-        if (s.sceneId) {
-          await activateScene(s.sceneId);
-        } else {
-          await applyEffect({
-            targetType: s.targetType,
-            targetId: s.targetId,
-            effectId: s.effectId,
-            params: s.params || {},
-          });
-        }
-        // apply
-        await applyEffect({
-          targetType: s.targetType,
-          targetId: s.targetId,
-          effectId: s.effectId,
-          params: s.params || {},
-        });
-
-        // update state
-        if (s.mode === "daily") {
-          state.lastRun[s.id] = now.toISOString().slice(0, 10);
         } else if (s.mode === "interval") {
-          state.lastRun[s.id] = Math.floor(now.getTime() / 1000);
-        } else {
-          // once
-          state.lastRun[s.id] = Math.floor(now.getTime() / 1000);
+          const n = parseInt(s.intervalSec || 0, 10);
+          if (n > 0) {
+            const lastTs = state.lastRun[s.id] || 0;
+            const last = typeof lastTs === "number" ? lastTs : 0;
+            const nowSec = Math.floor(now.getTime() / 1000);
+            if (nowSec - last >= n) {
+              shouldFire = true;
+            }
+          }
         }
 
-        // schedule stop if duration is set
-        const dur = parseInt(s.durationSec || 0, 10);
-        if (dur > 0) {
-          if (pendingStops.has(s.id)) {
-            clearTimeout(pendingStops.get(s.id));
-          }
-          const to = setTimeout(async () => {
-            await stopEffect({
+        if (shouldFire) {
+          // apply effect or scene
+          if (s.sceneId) {
+            await activateScene(s.sceneId);
+          } else {
+            await applyEffect({
               targetType: s.targetType,
               targetId: s.targetId,
+              effectId: s.effectId,
+              params: s.params || {},
             });
-            pendingStops.delete(s.id);
-          }, dur * 1000);
-          pendingStops.set(s.id, to);
+          }
+
+          // update state
+          if (s.mode === "daily") {
+            state.lastRun[s.id] = now.toISOString().slice(0, 10);
+          } else if (s.mode === "interval") {
+            state.lastRun[s.id] = Math.floor(now.getTime() / 1000);
+          } else {
+            // once
+            state.lastRun[s.id] = Math.floor(now.getTime() / 1000);
+          }
+          stateChanged = true;
+
+          // schedule stop if duration is set
+          const dur = parseInt(s.durationSec || 0, 10);
+          if (dur > 0) {
+            if (pendingStops.has(s.id)) {
+              clearTimeout(pendingStops.get(s.id));
+            }
+            const to = setTimeout(async () => {
+              await stopEffect({
+                targetType: s.targetType,
+                targetId: s.targetId,
+              });
+              pendingStops.delete(s.id);
+            }, dur * 1000);
+            pendingStops.set(s.id, to);
+          }
         }
       }
-    }
 
-    await writeState(state);
+      // Only write state if it actually changed
+      if (stateChanged) {
+        await writeState(state);
+      }
+    } catch (error) {
+      console.error("Scheduler tick error:", error);
+      // Don't rethrow - keep the scheduler running
+    }
   }
 
   function start() {

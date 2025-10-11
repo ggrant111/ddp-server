@@ -1,25 +1,5 @@
 [
   {
-    "id": "d",
-    "name": "d",
-    "entries": [
-      {
-        "targetType": "device",
-        "targetId": "desk",
-        "effectId": "rainbow_cycle",
-        "params": {
-          "brightness": 1,
-          "speed": 0.6,
-          "color": "#51e114",
-          "tail": 0.2,
-          "spacing": 3,
-          "reverse": false,
-          "mirror": true
-        }
-      }
-    ]
-  },
-  {
     "id": "testing ",
     "name": "fp chromance test",
     "entries": [

@@ -684,9 +684,19 @@ async function loadSchedules() {
 }
 loadSchedules();
 
-// ===================== Scenes UI (with edit) =====================
-const scenesSection = document.createElement("section");
-scenesSection.innerHTML = `
+// Ensure DOM is ready
+window.addEventListener("DOMContentLoaded", () => {
+  // Ensure we have a container to attach to
+  let main = document.querySelector("main");
+  if (!main) {
+    console.warn("<main> not found; creating one.");
+    main = document.createElement("main");
+    document.body.appendChild(main);
+  }
+
+  // Build the section once
+  const scenesSection = document.createElement("section");
+  scenesSection.innerHTML = `
     <h2>Scenes</h2>
     <form id="scene-form" class="card">
       <div class="row"><label>ID</label><input name="id" placeholder="scene-relax" required></div>
@@ -700,60 +710,114 @@ scenesSection.innerHTML = `
     </form>
     <div id="scenes" class="list"></div>
   `;
-document.querySelector("main").appendChild(scenesSection);
+  main.appendChild(scenesSection);
 
-async function loadScenes() {
-  const scenes = await j("/api/scenes");
-  const html = scenes
-    .map(
-      (s) => `
-      <div class="item">
-        <div>
-          <strong>${s.name || s.id}</strong> <span class="badge">(${
-        s.id
-      })</span><br>
-          <span class="badge">${(s.entries || []).length} entries</span>
+  const scenesContainer = document.getElementById("scenes");
+
+  // tiny HTML escaper to avoid breaking innerHTML with user data
+  const esc = (s = "") =>
+    String(s).replace(
+      /[&<>"']/g,
+      (m) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        }[m])
+    );
+
+  async function loadScenes() {
+    try {
+      const data = await j("/api/scenes");
+      const scenes = Array.isArray(data) ? data : data?.scenes ?? [];
+      if (!Array.isArray(scenes))
+        throw new Error("Scenes payload is not an array");
+
+      const html = scenes
+        .map(
+          (s) => `
+        <div class="item">
+          <div>
+            <strong>${esc(s.name || s.id)}</strong>
+            <span class="badge">(${esc(s.id)})</span><br>
+            <span class="badge">${(s.entries || []).length} entries</span>
+          </div>
+          <div class="actions">
+            <button data-activate="${esc(s.id)}">Activate</button>
+            <button data-edit-scene="${esc(s.id)}">Edit</button>
+            <button data-del="${esc(s.id)}">Delete</button>
+          </div>
         </div>
-        <div class="actions">
-          <button data-activate="${s.id}">Activate</button>
-          <button data-edit-scene="${s.id}">Edit</button>
-          <button data-del="${s.id}">Delete</button>
-        </div>
-      </div>`
-    )
-    .join("");
-  document.getElementById("scenes").innerHTML = html;
+      `
+        )
+        .join("");
 
-  document.querySelectorAll("[data-activate]").forEach((btn) => {
-    btn.onclick = async () => {
-      await j("/api/scenes/" + btn.dataset.activate + "/activate", {
-        method: "POST",
-        body: JSON.stringify({}),
-      });
-    };
-  });
+      if (!scenesContainer) throw new Error("#scenes container not found");
+      scenesContainer.innerHTML = html;
 
-  document.querySelectorAll("[data-edit-scene]").forEach((btn) => {
-    btn.onclick = async () => {
-      const id = btn.dataset.editScene;
-      const sc = await j(`/api/scenes/${id}`);
-      const form = document.getElementById("scene-form");
-      form.dataset.editing = id;
-      form.querySelector('[name="id"]').value = sc.id;
-      form.querySelector('[name="id"]').disabled = true;
-      form.querySelector('[name="name"]').value = sc.name || sc.id;
-    };
-  });
+      // wire up actions (delegate to the container so future renders work too)
+      scenesContainer.onclick = async (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
 
-  document.querySelectorAll("[data-del]").forEach((btn) => {
-    btn.onclick = async () => {
-      if (!confirm("Delete scene " + btn.dataset.del + "?")) return;
-      await j("/api/scenes/" + btn.dataset.del, { method: "DELETE" });
-      loadScenes();
-    };
-  });
-}
-loadScenes();
+        // Activate
+        if (btn.hasAttribute("data-activate")) {
+          const id = btn.dataset.activate;
+          try {
+            await j(`/api/scenes/${encodeURIComponent(id)}/activate`, {
+              method: "POST",
+              body: JSON.stringify({}),
+            });
+          } catch (err) {
+            alert("Failed to activate scene: " + err.message);
+          }
+          return;
+        }
+
+        // Edit
+        if (btn.hasAttribute("data-edit-scene")) {
+          const id = btn.dataset.editScene;
+          try {
+            const sc = await j(`/api/scenes/${encodeURIComponent(id)}`);
+            const form = document.getElementById("scene-form");
+            form.dataset.editing = id;
+            form.querySelector('[name="id"]').value = sc.id;
+            form.querySelector('[name="id"]').disabled = true;
+            form.querySelector('[name="name"]').value = sc.name || sc.id;
+          } catch (err) {
+            alert("Failed to load scene: " + err.message);
+          }
+          return;
+        }
+
+        // Delete
+        if (btn.hasAttribute("data-del")) {
+          const id = btn.dataset.del;
+          if (!confirm(`Delete scene ${id}?`)) return;
+          try {
+            await j(`/api/scenes/${encodeURIComponent(id)}`, {
+              method: "DELETE",
+            });
+            await loadScenes();
+          } catch (err) {
+            alert("Failed to delete scene: " + err.message);
+          }
+        }
+      };
+    } catch (err) {
+      console.error("loadScenes failed:", err);
+      if (scenesContainer) {
+        scenesContainer.innerHTML = `<div class="error">Failed to load scenes: ${esc(
+          err.message
+        )}</div>`;
+      }
+    }
+  }
+
+  loadScenes();
+});
 
 document.getElementById("save-from-active").onclick = async () => {
   const form = document.getElementById("scene-form");

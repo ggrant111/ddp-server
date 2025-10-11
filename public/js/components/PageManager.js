@@ -1,0 +1,399 @@
+/**
+ * Page manager for handling different pages and routing
+ */
+export class PageManager {
+  constructor() {
+    this.pages = new Map();
+    this.currentPage = null;
+    this.init();
+  }
+
+  init() {
+    this.registerPages();
+    this.attachEventListeners();
+  }
+
+  registerPages() {
+    // Register all available pages
+    this.pages.set("dashboard", {
+      title: "Dashboard",
+      component: () => this.renderDashboard(),
+      icon: "📊",
+    });
+
+    this.pages.set("devices", {
+      title: "Devices",
+      component: () => this.renderDevices(),
+      icon: "🔌",
+    });
+
+    this.pages.set("virtuals", {
+      title: "Virtual Devices",
+      component: () => this.renderVirtuals(),
+      icon: "🌐",
+    });
+
+    this.pages.set("effects", {
+      title: "Effects",
+      component: () => this.renderEffects(),
+      icon: "✨",
+    });
+
+    this.pages.set("scenes", {
+      title: "Scenes",
+      component: () => this.renderScenes(),
+      icon: "🎭",
+    });
+
+    this.pages.set("schedules", {
+      title: "Schedules",
+      component: () => this.renderSchedules(),
+      icon: "⏰",
+    });
+  }
+
+  attachEventListeners() {
+    // Listen for page change events
+    window.addEventListener("pagechange", (e) => {
+      this.loadPage(e.detail.page);
+    });
+  }
+
+  loadPage(pageName) {
+    const page = this.pages.get(pageName);
+    if (!page) {
+      console.error(`Page "${pageName}" not found`);
+      return;
+    }
+
+    this.currentPage = pageName;
+    this.renderPage(page);
+    this.updatePageTitle(page.title);
+  }
+
+  renderPage(page) {
+    const main = document.querySelector(".main");
+    if (!main) return;
+
+    main.innerHTML = `
+      <div class="page">
+        
+        <div class="page__content">
+          ${page.component()}
+        </div>
+      </div>
+    `;
+
+    // Re-initialize components for the new page
+    this.initializePageComponents(this.currentPage);
+  }
+
+  updatePageTitle(title) {
+    document.title = `${title} — DDP Virtual Bridge`;
+  }
+
+  initializePageComponents(pageName) {
+    // Initialize components based on the current page
+    switch (pageName) {
+      case "devices":
+        this.initializeDevicePage();
+        break;
+      case "virtuals":
+        this.initializeVirtualPage();
+        break;
+      case "effects":
+        this.initializeEffectPage();
+        break;
+      case "scenes":
+        this.initializeScenePage();
+        break;
+      case "schedules":
+        this.initializeSchedulePage();
+        break;
+      case "dashboard":
+        this.initializeDashboardPage();
+        break;
+    }
+  }
+
+  // Page renderers
+  renderDashboard() {
+    return `
+      <div class="dashboard">
+        <div class="dashboard__grid">
+          <div class="dashboard__card">
+            <h3 class="dashboard__card-title">
+              <i class="fas fa-heartbeat"></i>
+              System Status
+            </h3>
+            <div class="dashboard__status" id="dashboard-health">
+              <div class="status">
+                <span class="status__indicator"></span>
+                <span class="status__text">checking…</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="dashboard__card">
+            <h3 class="dashboard__card-title">
+              <i class="fas fa-bolt"></i>
+              Quick Actions
+            </h3>
+            <div class="dashboard__actions">
+              <button class="btn btn--primary" data-action="add-device">
+                <i class="fas fa-microchip"></i>
+                <span class="btn__text">Add Device</span>
+              </button>
+              <button class="btn btn--secondary" data-action="add-virtual">
+                <i class="fas fa-network-wired"></i>
+                <span class="btn__text">Add Virtual Device</span>
+              </button>
+            </div>
+          </div>
+          
+          <div class="dashboard__card">
+            <h3 class="dashboard__card-title">
+              <i class="fas fa-palette"></i>
+              Quick Test
+            </h3>
+            <form id="solid-form" class="form">
+              <div class="form__group">
+                <label for="solid-virtual" class="form__label">Virtual Device</label>
+                <select name="virtualId" id="solid-virtual" class="form__select" required>
+                  <option value="">Select a virtual device...</option>
+                </select>
+              </div>
+              
+              <div class="form__group">
+                <label for="solid-color" class="form__label">Color</label>
+                <div class="color-input">
+                  <input
+                    id="solid-color"
+                    type="color"
+                    name="color"
+                    value="#ff0000"
+                    class="form__color"
+                    aria-describedby="solid-color-help"
+                  />
+                  <span
+                    class="color-input__preview"
+                    style="background-color: #ff0000"
+                  ></span>
+                </div>
+                <small id="solid-color-help" class="form__help"
+                  >Choose a color to send to the virtual device</small
+                >
+              </div>
+              
+              <button type="submit" class="btn btn--primary">
+                <i class="fas fa-paper-plane"></i>
+                <span class="btn__text">Send Solid Color</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  renderDevices() {
+    return `
+      <div class="page-section">
+        
+        
+        <div id="devices" class="card-grid" role="list" aria-label="Device list">
+          <div class="card-item__empty">
+            <i class="fas fa-microchip"></i>
+            <p>No devices found. Click the + button to add your first device.</p>
+          </div>
+        </div>
+        
+        <button class="add-button" data-action="add-device" aria-label="Add Device">
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    `;
+  }
+
+  renderVirtuals() {
+    return `
+      <div class="page-section">
+        
+        
+        <div id="virtuals" class="card-grid" role="list" aria-label="Virtual device list">
+          <div class="card-item__empty">
+            <i class="fas fa-network-wired"></i>
+            <p>No virtual devices found. Click the + button to create your first virtual device.</p>
+          </div>
+        </div>
+        
+        <button class="add-button" data-action="add-virtual" aria-label="Add Virtual Device">
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    `;
+  }
+
+  renderEffects() {
+    return `
+      <div class="page-section">
+        
+        <div id="effects-container" class="card-grid" role="list" aria-label="Effect list">
+          <div class="card-item__empty">
+            <i class="fas fa-magic"></i>
+            <p>No effects available. Effects will appear here when configured.</p>
+          </div>
+        </div>
+        
+        <button class="add-button" data-action="add-effect" aria-label="Add Effect">
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    `;
+  }
+
+  renderScenes() {
+    return `
+      <div class="page-section">
+        
+        
+        <div id="scenes-container" class="card-grid" role="list" aria-label="Scene list">
+          <div class="card-item__empty">
+            <i class="fas fa-theater-masks"></i>
+            <p>No scenes found. Click the + button to create your first scene.</p>
+          </div>
+        </div>
+        
+        <button class="add-button" data-action="add-scene" aria-label="Add Scene">
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    `;
+  }
+
+  renderSchedules() {
+    return `
+      <div class="page-section">
+        
+        
+        <div id="schedules-container" class="card-grid" role="list" aria-label="Schedule list">
+          <div class="card-item__empty">
+            <i class="fas fa-clock"></i>
+            <p>No schedules found. Click the + button to create your first schedule.</p>
+          </div>
+        </div>
+        
+        <button class="add-button" data-action="add-schedule" aria-label="Add Schedule">
+          <i class="fas fa-plus"></i>
+        </button>
+      </div>
+    `;
+  }
+
+  // Page initializers
+  initializeDashboardPage() {
+    // Initialize dashboard-specific components
+    this.checkHealth();
+    this.updateSolidVirtualSelect();
+  }
+
+  updateSolidVirtualSelect() {
+    const solidVirtualSel = document.getElementById("solid-virtual");
+    if (solidVirtualSel && window.app && window.app.virtuals) {
+      solidVirtualSel.innerHTML = window.app.virtuals
+        .map(
+          (v) => `<option value="${v.id}">${v.name || v.id} (${v.id})</option>`
+        )
+        .join("");
+    }
+  }
+
+  initializeDevicePage() {
+    // Initialize device management
+    if (window.app && window.app.deviceManager) {
+      // Update container reference to the new DOM element
+      window.app.deviceManager.container = document.getElementById("devices");
+      if (window.app.deviceManager.container) {
+        window.app.deviceManager.refresh();
+      }
+    }
+  }
+
+  initializeVirtualPage() {
+    // Initialize virtual device management
+    if (window.app && window.app.virtualManager) {
+      // Update container reference to the new DOM element
+      window.app.virtualManager.container = document.getElementById("virtuals");
+      if (window.app.virtualManager.container) {
+        window.app.virtualManager.refresh();
+      }
+    }
+  }
+
+  initializeEffectPage() {
+    // Initialize effect management
+    if (window.app && window.app.effectManager) {
+      // Update container reference to the new DOM element
+      window.app.effectManager.container =
+        document.getElementById("effects-container");
+      if (window.app.effectManager.container) {
+        window.app.effectManager.initialize();
+      }
+    }
+  }
+
+  initializeScenePage() {
+    // Initialize scene management
+    if (window.app && window.app.sceneManager) {
+      // Update container reference to the new DOM element
+      window.app.sceneManager.container =
+        document.getElementById("scenes-container");
+      if (window.app.sceneManager.container) {
+        window.app.sceneManager.refresh();
+      }
+    }
+  }
+
+  initializeSchedulePage() {
+    // Initialize schedule management
+    if (window.app && window.app.scheduleManager) {
+      // Update container reference to the new DOM element
+      window.app.scheduleManager.container = document.getElementById(
+        "schedules-container"
+      );
+      if (window.app.scheduleManager.container) {
+        window.app.scheduleManager.refresh();
+        // Setup mode fields and effect fields
+        window.app.scheduleManager.setupModeFields();
+        window.app.scheduleManager.setupEffectFields();
+      }
+    }
+  }
+
+  async checkHealth() {
+    try {
+      if (window.app && window.app.api) {
+        await window.app.api.getHealth();
+        this.updateHealthStatus("healthy", "ok");
+      }
+    } catch (error) {
+      this.updateHealthStatus("unreachable", "bad");
+    }
+  }
+
+  updateHealthStatus(text, className) {
+    const healthEl =
+      document.getElementById("health") ||
+      document.getElementById("dashboard-health");
+    if (healthEl) {
+      const statusEl = healthEl.querySelector(".status") || healthEl;
+      statusEl.textContent = text;
+      statusEl.className = `status ${className}`;
+    }
+  }
+
+  getPageFromHash() {
+    const hash = window.location.hash.slice(1);
+    return hash || "dashboard";
+  }
+}

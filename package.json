@@ -1,11 +1,29 @@
 {
   "name": "ddp-virtual-bridge",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
+  "description": "A modular DDP LED control system with real-time effects, scenes, and scheduling",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "echo \"No tests specified\" && exit 0"
   },
+  "keywords": [
+    "ddp",
+    "led",
+    "wled",
+    "lighting",
+    "effects",
+    "scheduling",
+    "real-time"
+  ],
+  "author": "",
+  "license": "MIT",
   "dependencies": {
     "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }

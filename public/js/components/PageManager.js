@@ -353,7 +353,14 @@ export class PageManager {
     })();
 
     // Wire click handlers to navigate to pages
-    const navTo = (p) => window.dispatchEvent(new CustomEvent('pagechange', { detail: { page: p } }));
+    // Prefer using the app navigation API when available so internal state and history stay in sync
+    const navTo = (p) => {
+      if (window.app && window.app.navigation && typeof window.app.navigation.navigateToPage === 'function') {
+        window.app.navigation.navigateToPage(p);
+      } else {
+        window.dispatchEvent(new CustomEvent('pagechange', { detail: { page: p } }));
+      }
+    };
     const byId = (i) => document.getElementById(i);
     const devicesCard = byId('stat-devices');
     const virtualsCard = byId('stat-virtuals');

@@ -862,6 +862,37 @@ body.nav-open {
   border: 1px solid var(--color-border-primary);
 }
 
+/* Make segment rows responsive: avoid horizontal scrolling by using auto-fit */
+.segments .form__group > div {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)) !important;
+  gap: var(--space-sm) !important;
+}
+
+.segment-row-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-sm);
+}
+
+.two-column-grid {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: var(--space-sm);
+}
+
+.segments {
+  width: 100%;
+  overflow: hidden; /* prevent accidental horizontal scroll from children */
+}
+
+/* Ensure inputs/selects fill their grid cell */
+.segments .form__group select,
+.segments .form__group input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 /* ===== BUTTONS ===== */
 .btn {
   display: inline-flex;
@@ -884,6 +915,11 @@ body.nav-open {
 
 .btn:focus-visible {
   box-shadow: 0 0 0 3px var(--color-accent-light);
+}
+
+/* Prevent horizontal scroll inside modals */
+.modal__content {
+  overflow-x: hidden;
 }
 
 .btn--primary {

@@ -49,6 +49,15 @@ class App {
       // Make data available to page manager
       this.pageManager.virtuals = this.virtuals;
 
+      // Update dashboard stats if page manager exposes it
+      if (typeof this.pageManager.updateDashboardStats === "function") {
+        try {
+          this.pageManager.updateDashboardStats();
+        } catch (err) {
+          // ignore
+        }
+      }
+
       console.log("Application initialized successfully");
     } catch (error) {
       console.error("Failed to initialize application:", error);
@@ -65,12 +74,17 @@ class App {
   }
 
   updateHealthStatus(text, className) {
-    const healthEl = document.getElementById("health");
-    if (healthEl) {
-      const statusEl = healthEl.querySelector(".status") || healthEl;
-      statusEl.textContent = text;
-      statusEl.className = `status ${className}`;
-    }
+    // Find either nav health or dashboard health
+    const healthEl = document.getElementById("health") || document.getElementById("dashboard-health");
+    if (!healthEl) return;
+
+    // The visible text is usually in .status__text; fall back to the element itself
+    const textEl = healthEl.querySelector(".status__text") || healthEl.querySelector(".status") || healthEl;
+    textEl.textContent = text;
+
+    // Ensure the outer .status container has the class
+    const outer = healthEl.classList.contains("status") ? healthEl : healthEl.querySelector(".status") || healthEl;
+    outer.className = `status ${className}`;
   }
 
   async loadInitialData() {
@@ -226,6 +240,11 @@ class App {
     // Update page manager data
     if (this.pageManager) {
       this.pageManager.virtuals = this.virtuals;
+      if (typeof this.pageManager.updateDashboardStats === "function") {
+        try {
+          this.pageManager.updateDashboardStats();
+        } catch (err) {}
+      }
     }
   }
 
@@ -437,6 +456,14 @@ class App {
           >
         </div>
         
+        <div class="form__group">
+          <label class="form__label">Entries</label>
+          <div id="scene-entries" style="margin-bottom:var(--space-sm);"></div>
+          <div style="display:flex;gap:var(--space-sm);justify-content:flex-end;">
+            <button type="button" id="add-scene-entry" class="btn btn--secondary">Add Entry</button>
+          </div>
+        </div>
+        
         <div style="display:flex;gap:var(--space-sm);justify-content:flex-end;">
           <button type="button" class="btn btn--secondary" onclick="window.app.modal.close()">
             Cancel
@@ -460,6 +487,177 @@ class App {
           this.modal.close();
         };
       }
+
+      // Setup add entry button to open entry editor modal
+      const addEntryBtn = document.getElementById("add-scene-entry");
+      if (addEntryBtn) {
+        addEntryBtn.onclick = (e) => {
+          e.preventDefault();
+          this.openSceneEntryModal();
+        };
+      }
+    });
+  }
+
+  openSceneEntryModal(existingEntry = null, onSave = null) {
+    // Build a small entry editor that reuses Effect metadata for params
+    const effects = this.effects || [];
+    const devices = this.devices || [];
+    const virtuals = this.virtuals || [];
+
+    const effectOptions = effects.map((e) => `<option value="${e.id}">${e.name}</option>`).join("");
+    const deviceOptions = devices.map((d) => `<option value="${d.id}">${d.name} (${d.id})</option>`).join("");
+    const virtualOptions = virtuals.map((v) => `<option value="${v.id}">${v.name} (${v.id})</option>`).join("");
+
+    const content = `
+      <form id="scene-entry-form" class="form">
+        <div class="form__group">
+          <label class="form__label">Target Type</label>
+          <select name="targetType" id="entry-target-type" class="form__select">
+            <option value="device">Device</option>
+            <option value="virtual">Virtual</option>
+          </select>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Target</label>
+          <select name="targetId" id="entry-target-id" class="form__select">
+            ${deviceOptions}
+          </select>
+        </div>
+        <div class="form__group">
+          <label class="form__label">Effect</label>
+          <select name="effectId" id="entry-effect-id" class="form__select">
+            ${effectOptions}
+          </select>
+        </div>
+        <div id="entry-effect-params"></div>
+        <div style="display:flex;gap:var(--space-sm);justify-content:flex-end;">
+          <button type="button" class="btn btn--secondary" onclick="window.app.modal.close()">Cancel</button>
+          <button type="submit" class="btn btn--primary">Save Entry</button>
+        </div>
+      </form>
+    `;
+
+    this.modal.open("Scene Entry", content, () => {
+      const form = document.getElementById("scene-entry-form");
+
+      // Helper to render params for effect
+      const renderParamsFor = (effectId, values = {}) => {
+        const wrap = document.getElementById("entry-effect-params");
+        wrap.innerHTML = "";
+        const meta = effects.find((e) => e.id === effectId);
+        if (!meta) return;
+        (meta.ui || []).forEach((field) => {
+          const val = (values && values[field.key]) != null ? values[field.key] : meta.params[field.key];
+          // Use same HTML as EffectManager.buildParamRow
+          let control = '';
+          const id = `entry-param-${field.key}`;
+          if (field.type === 'color') {
+            control = `<input id="${id}" name="${field.key}" type="color" class="form__color" value="${val}">`;
+          } else if (field.type === 'checkbox') {
+            control = `<input id="${id}" name="${field.key}" type="checkbox" class="form__input" ${val ? 'checked' : ''}>`;
+          } else if (field.type === 'select') {
+            const opts = (field.options || []).map(o => `<option value="${o.value}">${o.label}</option>`).join('');
+            control = `<select id="${id}" name="${field.key}" class="form__select">${opts}</select>`;
+          } else {
+            const min = field.min != null ? `min="${field.min}"` : '';
+            const max = field.max != null ? `max="${field.max}"` : '';
+            const step = field.step != null ? `step="${field.step}"` : '';
+            const valAttr = val != null ? `value="${val}"` : '';
+            control = `<input id="${id}" name="${field.key}" type="number" class="form__input" ${min} ${max} ${step} ${valAttr}>`;
+          }
+
+          const div = document.createElement('div');
+          div.className = 'form__group';
+          div.innerHTML = `
+            <label for="${id}" class="form__label">${field.label}</label>
+            ${control}
+            ${field.help ? `<small class="form__help">${field.help}</small>` : ''}
+          `;
+          wrap.appendChild(div);
+        });
+      };
+
+      // Initial render
+      const effSel = document.getElementById('entry-effect-id');
+      renderParamsFor(effSel.value, existingEntry ? existingEntry.params : {});
+      effSel.onchange = () => renderParamsFor(effSel.value, {});
+
+      const targetTypeSel = document.getElementById('entry-target-type');
+      const targetIdSel = document.getElementById('entry-target-id');
+      targetTypeSel.onchange = () => {
+        const isDevice = targetTypeSel.value === 'device';
+        targetIdSel.innerHTML = isDevice ? deviceOptions : virtualOptions;
+      };
+
+      if (existingEntry) {
+        form.querySelector('[name="targetType"]').value = existingEntry.targetType || 'device';
+        // trigger target list
+        targetTypeSel.onchange();
+        form.querySelector('[name="targetId"]').value = existingEntry.targetId || '';
+        form.querySelector('[name="effectId"]').value = existingEntry.effectId || '';
+      }
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const entry = {
+          targetType: (fd.get('targetType') || '').trim(),
+          targetId: (fd.get('targetId') || '').trim(),
+          effectId: (fd.get('effectId') || '').trim(),
+          params: {}
+        };
+
+        const meta = effects.find(e => e.id === entry.effectId);
+        (meta?.ui || []).forEach(f => {
+          if (f.type === 'checkbox') {
+            entry.params[f.key] = form.querySelector(`[name="${f.key}"]`).checked;
+          } else if (f.type === 'number') {
+            entry.params[f.key] = Number(fd.get(f.key));
+          } else {
+            entry.params[f.key] = fd.get(f.key);
+          }
+        });
+
+        // Call onSave if provided, else append to current scene form entries
+        if (typeof onSave === 'function') {
+          onSave(entry);
+        } else {
+          // Append to #scene-entries list in scene form
+          const entriesWrap = document.getElementById('scene-entries');
+          const idx = entriesWrap.children.length;
+          const row = document.createElement('div');
+          row.className = 'scene-entry-row';
+          row.dataset.index = idx;
+          row.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);">
+              <div>${entry.targetType} / ${entry.targetId} - ${entry.effectId}</div>
+              <div>
+                <button type="button" class="btn btn--secondary btn--tiny" data-edit-entry="${idx}">Edit</button>
+                <button type="button" class="btn btn--secondary btn--tiny" data-del-entry="${idx}">Del</button>
+              </div>
+            </div>
+          `;
+          // store serialized entry on the dom node
+          row.dataset.entry = JSON.stringify(entry);
+          entriesWrap.appendChild(row);
+
+          // attach edit/delete
+          row.querySelector('[data-edit-entry]').onclick = () => {
+            // open modal to edit
+            this.openSceneEntryModal(JSON.parse(row.dataset.entry), (updated) => {
+              row.dataset.entry = JSON.stringify(updated);
+              row.querySelector('div').firstElementChild.textContent = `${updated.targetType} / ${updated.targetId} - ${updated.effectId}`;
+              this.modal.close();
+            });
+          };
+          row.querySelector('[data-del-entry]').onclick = () => {
+            row.remove();
+          };
+
+          this.modal.close();
+        }
+      };
     });
   }
 
@@ -691,6 +889,11 @@ class App {
 document.addEventListener("DOMContentLoaded", async () => {
   const app = new App();
   await app.initialize();
+
+  // Ensure health indicator is updated after initialization
+  try {
+    await app.checkHealth();
+  } catch {}
 
   // Make app globally available for debugging
   window.app = app;

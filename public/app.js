@@ -13,7 +13,10 @@ async function j(path, opts = {}) {
 }
 
 // Refs
-const healthEl = document.getElementById("health");
+// health element is injected by Navigation.js; query it at update time instead of at module load
+function getHealthEl() {
+  return document.getElementById("health");
+}
 const devicesEl = document.getElementById("devices");
 const virtualsEl = document.getElementById("virtuals");
 const solidVirtualSel = document.getElementById("solid-virtual");
@@ -26,11 +29,17 @@ window.__VIRTUALS = window.__VIRTUALS || [];
 async function refresh() {
   try {
     const h = await j("/api/health");
-    healthEl.textContent = "healthy";
-    healthEl.className = "status ok";
+    const el = getHealthEl();
+    if (el) {
+      el.textContent = "healthy";
+      el.className = "status ok";
+    }
   } catch {
-    healthEl.textContent = "unreachable";
-    healthEl.className = "status bad";
+    const el = getHealthEl();
+    if (el) {
+      el.textContent = "unreachable";
+      el.className = "status bad";
+    }
   }
 
   const [devices, virtuals] = await Promise.all([
@@ -191,8 +200,8 @@ async function addSegRow(data = { deviceId: "", start: "", stop: "" }) {
   const div = document.createElement("div");
   div.className = "row";
   div.innerHTML = `
-      <label>Segment</label>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+  <label>Segment</label>
+  <div class="segment-row-grid">
         <select name="deviceId">
           ${devices
             .map(

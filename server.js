@@ -313,13 +313,23 @@ app.get("/api/effects/active", (_req, res) => {
 });
 
 app.post("/api/effects/apply", async (req, res) => {
-  const { targetType, targetId, effectId, params } = req.body || {};
-  if (!targetType || !targetId || !effectId)
-    return res
-      .status(400)
-      .json({ error: "targetType, targetId, effectId required" });
+  const body = req.body || {};
+  const targetTypeRaw = body.targetType;
+  const targetIdRaw = body.targetId;
+  const effectIdRaw = body.effectId;
+  const params = body.params || {};
+
+  const targetType = targetTypeRaw ? String(targetTypeRaw).trim().toLowerCase() : "";
+  const targetId = targetIdRaw ? String(targetIdRaw).trim() : "";
+  const effectId = effectIdRaw ? String(effectIdRaw).trim() : "";
+
+  if (!targetType || !targetId || !effectId) {
+    console.warn("Invalid /api/effects/apply payload:", { targetTypeRaw, targetIdRaw, effectIdRaw });
+    return res.status(400).json({ error: "targetType, targetId, effectId required" });
+  }
+
   const key = targetKey(targetType, targetId);
-  active[key] = { effectId, params: params || {} };
+  active[key] = { effectId, params };
   await saveActive();
   res.json({ ok: true, key });
 });
@@ -461,9 +471,15 @@ app.post("/api/scenes/:id/activate", async (req, res) => {
   // Replace active state with scene's entries
   const nextActive = {};
   for (const ent of sc.entries) {
-    if (!ent.targetType || !ent.targetId || !ent.effectId) continue;
-    const key = targetKey(ent.targetType, ent.targetId);
-    nextActive[key] = { effectId: ent.effectId, params: ent.params || {} };
+    const tt = ent.targetType ? String(ent.targetType).trim().toLowerCase() : "";
+    const tid = ent.targetId ? String(ent.targetId).trim() : "";
+    const ef = ent.effectId ? String(ent.effectId).trim() : "";
+    if (!tt || !tid || !ef) {
+      console.warn("Skipping invalid scene entry when activating scene", sc.id, ent);
+      continue;
+    }
+    const key = targetKey(tt, tid);
+    nextActive[key] = { effectId: ef, params: ent.params || {} };
   }
   active = nextActive;
   await saveActive();
@@ -498,9 +514,15 @@ async function activateSceneNow(sceneId) {
   if (!sc) throw new Error("scene not found: " + sceneId);
   const nextActive = {};
   for (const ent of sc.entries) {
-    if (!ent.targetType || !ent.targetId || !ent.effectId) continue;
-    const key = targetKey(ent.targetType, ent.targetId);
-    nextActive[key] = { effectId: ent.effectId, params: ent.params || {} };
+    const tt = ent.targetType ? String(ent.targetType).trim().toLowerCase() : "";
+    const tid = ent.targetId ? String(ent.targetId).trim() : "";
+    const ef = ent.effectId ? String(ent.effectId).trim() : "";
+    if (!tt || !tid || !ef) {
+      console.warn("Skipping invalid scene entry when activating scene now", sc.id, ent);
+      continue;
+    }
+    const key = targetKey(tt, tid);
+    nextActive[key] = { effectId: ef, params: ent.params || {} };
   }
   active = nextActive;
   await saveActive();

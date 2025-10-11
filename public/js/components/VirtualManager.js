@@ -134,7 +134,7 @@ export class VirtualManager {
     div.className = "form__group";
     div.innerHTML = `
       <label class="form__label">Segment</label>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-sm);">
+      <div class="segment-row-grid">
         <select name="deviceId" class="form__select">
           <option value="">Select device...</option>
           ${this.devices
@@ -154,6 +154,17 @@ export class VirtualManager {
         }">
       </div>
     `;
+    // Make the segment row keyboard-focusable and allow Enter/Space to focus first control
+    div.tabIndex = 0;
+    div.setAttribute('role', 'group');
+    div.setAttribute('aria-label', 'Segment');
+    div.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const first = div.querySelector('select, input');
+        if (first) first.focus();
+      }
+    };
     segWrap.appendChild(div);
   }
 

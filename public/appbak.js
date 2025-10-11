@@ -91,7 +91,7 @@ async function addSegRow(data={ deviceId:'', start:'', stop:'' }) {
   div.className = 'row';
   div.innerHTML = `
     <label>Segment</label>
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+  <div class="segment-row-grid">
       <select name="deviceId">
         ${devices.map(d => `<option value="${d.id}" ${d.id===data.deviceId?'selected':''}>${d.name} (${d.id})</option>`).join('')}
       </select>
@@ -157,7 +157,7 @@ effectsSection.innerHTML = `
   <form id="effects-form" class="card">
     <div class="row">
       <label>Target</label>
-      <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;">
+      <div class="two-column-grid">
         <select name="targetType">
           <option value="device">Device</option>
           <option value="virtual">Virtual</option>

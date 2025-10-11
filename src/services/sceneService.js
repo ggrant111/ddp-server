@@ -60,10 +60,16 @@ export class SceneService {
     // Replace active state with scene's entries
     const nextActive = {};
     for (const entry of scene.entries) {
-      if (!entry.targetType || !entry.targetId || !entry.effectId) continue;
-      const key = effectService.targetKey(entry.targetType, entry.targetId);
+      const tt = entry.targetType ? String(entry.targetType).trim().toLowerCase() : "";
+      const tid = entry.targetId ? String(entry.targetId).trim() : "";
+      const ef = entry.effectId ? String(entry.effectId).trim() : "";
+      if (!tt || !tid || !ef) {
+        console.warn("Skipping invalid scene entry in sceneService.activateScene", sceneId, entry);
+        continue;
+      }
+      const key = effectService.targetKey(tt, tid);
       nextActive[key] = {
-        effectId: entry.effectId,
+        effectId: ef,
         params: entry.params || {},
       };
     }

@@ -111,34 +111,93 @@ export class SceneManager {
   }
 
   populateForm(scene) {
+    // Ensure modal is open so the form exists
+    if (window.app && typeof window.app.openSceneModal === "function") {
+      window.app.openSceneModal();
+    }
+
     const form = document.getElementById("scene-form");
+    if (!form) return;
     form.dataset.editing = scene.id;
     form.querySelector('[name="id"]').value = scene.id;
     form.querySelector('[name="id"]').disabled = true;
     form.querySelector('[name="name"]').value = scene.name || scene.id;
+
+    // Populate entries list
+    const entriesWrap = document.getElementById("scene-entries");
+    entriesWrap.innerHTML = "";
+    (scene.entries || []).forEach((entry, idx) => {
+      const row = document.createElement("div");
+      row.className = "scene-entry-row";
+      row.dataset.index = idx;
+      row.dataset.entry = JSON.stringify(entry);
+      row.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-sm);">
+          <div>${entry.targetType} / ${entry.targetId} - ${entry.effectId}</div>
+          <div>
+            <button type="button" class="btn btn--secondary btn--tiny" data-edit-entry="${idx}">Edit</button>
+            <button type="button" class="btn btn--secondary btn--tiny" data-del-entry="${idx}">Del</button>
+          </div>
+        </div>
+      `;
+      entriesWrap.appendChild(row);
+
+      // attach edit/delete
+      const editBtn = row.querySelector("[data-edit-entry]");
+      const delBtn = row.querySelector("[data-del-entry]");
+      if (editBtn) {
+        editBtn.onclick = () => {
+          // open entry editor modal
+          if (window.app && typeof window.app.openSceneEntryModal === "function") {
+            window.app.openSceneEntryModal(JSON.parse(row.dataset.entry), (updated) => {
+              row.dataset.entry = JSON.stringify(updated);
+              row.querySelector("div").firstElementChild.textContent = `${updated.targetType} / ${updated.targetId} - ${updated.effectId}`;
+              window.app.modal.close();
+            });
+          }
+        };
+      }
+      if (delBtn) {
+        delBtn.onclick = () => row.remove();
+      }
+    });
   }
 
   async handleFormSubmit(formData) {
-    const editingId = formData.get("editing");
+    const form = document.getElementById("scene-form");
+    const editingId = form?.dataset?.editing;
     const id = formData.get("id");
     const name = formData.get("name");
 
+    // Collect entries from scene-entries DOM
+    const entries = [];
+    const entriesWrap = document.getElementById("scene-entries");
+    if (entriesWrap) {
+      entriesWrap.querySelectorAll(".scene-entry-row").forEach((r) => {
+        try {
+          const e = JSON.parse(r.dataset.entry);
+          entries.push(e);
+        } catch (err) {
+          console.warn("Skipping invalid scene entry", err);
+        }
+      });
+    }
+
     try {
       if (editingId) {
-        // For editing, we need to get the current scene and update it
-        const currentScene = await api.getScene(editingId);
-        const updatedScene = { ...currentScene, name };
+        // For editing, update scene including entries
+        const updatedScene = { id: editingId, name, entries };
         await api.updateScene(editingId, updatedScene);
-        delete formData.editing;
-        document
-          .getElementById("scene-form")
-          .querySelector('[name="id"]').disabled = false;
+        delete form.dataset.editing;
+        document.getElementById("scene-form").querySelector('[name="id"]').disabled = false;
       } else {
-        // For new scenes, create with empty entries
-        await api.createScene({ id, name, entries: [] });
+        // For new scenes, create with collected entries
+        await api.createScene({ id, name, entries });
       }
 
-      document.getElementById("scene-form").reset();
+  document.getElementById("scene-form").reset();
+  const entriesWrapClear = document.getElementById("scene-entries");
+  if (entriesWrapClear) entriesWrapClear.innerHTML = "";
       await this.refresh();
     } catch (error) {
       alert("Failed to save scene: " + error.message);

@@ -132,6 +132,29 @@ export class PageManager {
                 <span class="status__text">checking…</span>
               </div>
             </div>
+
+            <div class="dashboard__stats" style="margin-top:var(--space-sm);display:flex;gap:var(--space-sm);flex-wrap:wrap;">
+              <div id="stat-devices" class="stat-card" style="padding:8px;border-radius:6px;border:1px solid var(--muted);min-width:110px;cursor:pointer;">
+                <div class="stat-label">Devices</div>
+                <div class="stat-value" id="stat-devices-count">0</div>
+              </div>
+              <div id="stat-virtuals" class="stat-card" style="padding:8px;border-radius:6px;border:1px solid var(--muted);min-width:110px;cursor:pointer;">
+                <div class="stat-label">Virtuals</div>
+                <div class="stat-value" id="stat-virtuals-count">0</div>
+              </div>
+              <div id="stat-effects" class="stat-card" style="padding:8px;border-radius:6px;border:1px solid var(--muted);min-width:110px;cursor:pointer;">
+                <div class="stat-label">Effects</div>
+                <div class="stat-value" id="stat-effects-count">0</div>
+              </div>
+              <div id="stat-scenes" class="stat-card" style="padding:8px;border-radius:6px;border:1px solid var(--muted);min-width:110px;cursor:pointer;">
+                <div class="stat-label">Scenes</div>
+                <div class="stat-value" id="stat-scenes-count">0</div>
+              </div>
+              <div id="stat-schedules" class="stat-card" style="padding:8px;border-radius:6px;border:1px solid var(--muted);min-width:110px;cursor:pointer;">
+                <div class="stat-label">Schedules</div>
+                <div class="stat-value" id="stat-schedules-count">0</div>
+              </div>
+            </div>
           </div>
           
           <div class="dashboard__card">
@@ -293,8 +316,94 @@ export class PageManager {
   // Page initializers
   initializeDashboardPage() {
     // Initialize dashboard-specific components
-    this.checkHealth();
+    // Delegate health check to app if available
+    if (window.app && typeof window.app.checkHealth === "function") {
+      window.app.checkHealth().catch(() => {});
+    } else {
+      this.checkHealth();
+    }
+
     this.updateSolidVirtualSelect();
+
+    // Populate stats from app state if available
+    const setCount = (id, n) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(n || 0);
+    };
+
+    if (window.app) {
+      setCount('stat-devices-count', (window.app.devices || []).length);
+      setCount('stat-virtuals-count', (window.app.virtuals || []).length);
+      setCount('stat-effects-count', (window.app.effects || []).length);
+      // scenes and schedules are fetched via API so request them
+    }
+
+    // Fetch scenes and schedules counts
+    (async () => {
+      try {
+        if (window.app && window.app.api) {
+          const scenes = await window.app.api.getScenes();
+          const schedules = await window.app.api.getSchedules();
+          setCount('stat-scenes-count', (scenes || []).length);
+          setCount('stat-schedules-count', (schedules || []).length);
+        }
+      } catch (err) {
+        // ignore
+      }
+    })();
+
+    // Wire click handlers to navigate to pages
+    const navTo = (p) => window.dispatchEvent(new CustomEvent('pagechange', { detail: { page: p } }));
+    const byId = (i) => document.getElementById(i);
+    const devicesCard = byId('stat-devices');
+    const virtualsCard = byId('stat-virtuals');
+    const effectsCard = byId('stat-effects');
+    const scenesCard = byId('stat-scenes');
+    const schedulesCard = byId('stat-schedules');
+
+    const makeClickable = (el, page) => {
+      if (!el) return;
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.onclick = () => navTo(page);
+      el.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          navTo(page);
+        }
+      };
+    };
+
+    makeClickable(devicesCard, 'devices');
+    makeClickable(virtualsCard, 'virtuals');
+    makeClickable(effectsCard, 'effects');
+    makeClickable(scenesCard, 'scenes');
+    makeClickable(schedulesCard, 'schedules');
+
+    // expose a refresh function to update counts later
+    this.updateDashboardStats = () => {
+      try {
+        const setCount = (id, n) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = String(n || 0);
+        };
+        if (window.app) {
+          setCount('stat-devices-count', (window.app.devices || []).length);
+          setCount('stat-virtuals-count', (window.app.virtuals || []).length);
+          setCount('stat-effects-count', (window.app.effects || []).length);
+        }
+        (async () => {
+          if (window.app && window.app.api) {
+            const scenes = await window.app.api.getScenes();
+            const schedules = await window.app.api.getSchedules();
+            setCount('stat-scenes-count', (scenes || []).length);
+            setCount('stat-schedules-count', (schedules || []).length);
+          }
+        })();
+      } catch (err) {
+        // ignore
+      }
+    };
   }
 
   updateSolidVirtualSelect() {
@@ -382,14 +491,14 @@ export class PageManager {
   }
 
   updateHealthStatus(text, className) {
-    const healthEl =
-      document.getElementById("health") ||
-      document.getElementById("dashboard-health");
-    if (healthEl) {
-      const statusEl = healthEl.querySelector(".status") || healthEl;
-      statusEl.textContent = text;
-      statusEl.className = `status ${className}`;
-    }
+    const healthEl = document.getElementById("health") || document.getElementById("dashboard-health");
+    if (!healthEl) return;
+
+    const textEl = healthEl.querySelector(".status__text") || healthEl.querySelector(".status") || healthEl;
+    textEl.textContent = text;
+
+    const outer = healthEl.classList.contains("status") ? healthEl : healthEl.querySelector(".status") || healthEl;
+    outer.className = `status ${className}`;
   }
 
   getPageFromHash() {

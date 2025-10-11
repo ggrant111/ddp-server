@@ -2,7 +2,7 @@
  * DDP (Dynamic Data Protocol) API routes
  */
 import express from "express";
-import { createDdpPacket, sendUdp } from "../../ddp.js";
+import { sendDdpFrame } from "../../ddp.js";
 import { readJson } from "../storage/index.js";
 
 const router = express.Router();
@@ -15,9 +15,8 @@ router.post("/fullframe", async (req, res) => {
       return res.status(400).json({ error: "ip and rgbBase64 are required" });
     }
 
-    const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({ rgbBuffer: rgb, offset: 0 });
-    await sendUdp({ host: ip, port, packet });
+  const rgb = Buffer.from(rgbBase64, "base64");
+  await sendDdpFrame({ host: ip, rgbBuffer: rgb, port });
 
     res.json({ ok: true, bytes: rgb.length });
   } catch (error) {
@@ -33,11 +32,12 @@ router.post("/region", async (req, res) => {
     }
 
     const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({
+    await sendDdpFrame({
+      host: ip,
       rgbBuffer: rgb,
-      offset: Number(offset) || 0,
+      port,
+      baseOffset: Number(offset) || 0,
     });
-    await sendUdp({ host: ip, port, packet });
 
     res.json({ ok: true, bytes: rgb.length, offset: Number(offset) || 0 });
   } catch (error) {
@@ -62,11 +62,12 @@ router.post("/device-frame", async (req, res) => {
     }
 
     const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({
+    await sendDdpFrame({
+      host: device.ip,
       rgbBuffer: rgb,
-      offset: Number(offset) || 0,
+      port,
+      baseOffset: Number(offset) || 0,
     });
-    await sendUdp({ host: device.ip, port, packet });
 
     res.json({
       ok: true,
@@ -107,7 +108,7 @@ router.post("/virtual-frame", async (req, res) => {
       0
     );
 
-    const rgb = Buffer.from(rgbBase64, "base64");
+  const rgb = Buffer.from(rgbBase64, "base64");
     if (rgb.length !== totalLeds * 3) {
       return res.status(400).json({
         error: `Payload bytes ${rgb.length} do not match virtual LEDs ${totalLeds}*3`,
@@ -124,8 +125,12 @@ router.post("/virtual-frame", async (req, res) => {
       const slice = rgb.subarray(cursor, cursor + segLen * 3);
       cursor += segLen * 3;
 
-      const packet = createDdpPacket({ rgbBuffer: slice, offset: seg.start });
-      await sendUdp({ host: device.ip, port, packet });
+      await sendDdpFrame({
+        host: device.ip,
+        rgbBuffer: slice,
+        port,
+        baseOffset: seg.start,
+      });
     }
 
     res.json({ ok: true, totalBytes: rgb.length, totalLeds });

@@ -1,7 +1,7 @@
 /**
  * Real-time rendering service
  */
-import { createDdpPacket, sendUdp } from "../../ddp.js";
+import { sendDdpFrame } from "../../ddp.js";
 import { readJson } from "../storage/index.js";
 
 export class RenderService {
@@ -77,9 +77,8 @@ export class RenderService {
   /** Push an all-black frame to a single physical device */
   async sendBlackToDevice(device) {
     try {
-      const black = Buffer.alloc(device.numLeds * 3, 0);
-      const packet = createDdpPacket({ rgbBuffer: black, offset: 0 });
-      await sendUdp({ host: device.ip, port: 4048, packet });
+    const black = Buffer.alloc(device.numLeds * 3, 0);
+    await sendDdpFrame({ host: device.ip, rgbBuffer: black, port: 4048 });
     } catch (e) {
       console.error(`sendBlackToDevice error for ${device?.id}:`, e);
     }
@@ -155,8 +154,7 @@ export class RenderService {
       // Send exactly one packet per device per tick
       for (const d of devices) {
         const buf = Buffer.from(deviceFrames[d.id]);
-        const packet = createDdpPacket({ rgbBuffer: buf, offset: 0 });
-        await sendUdp({ host: d.ip, port: 4048, packet });
+  await sendDdpFrame({ host: d.ip, rgbBuffer: buf, port: 4048 });
       }
     } catch (error) {
       console.error("Render loop error:", error);

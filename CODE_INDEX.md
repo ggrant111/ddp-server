@@ -23,7 +23,9 @@ A Node.js/Express server for managing and streaming real-time lighting effects t
 - **Purpose**: UDP packet creation and transmission for DDP protocol
 - **Functions**:
   - `createDdpPacket()` - Creates DDP protocol packets
-  - `sendUdp()` - Sends UDP packets to devices
+  - `sendDdpFrame()` - Sends a full RGB frame (chunks automatically) to a device
+  - `startDdpStream()` - Stream frames from an async getter at a target FPS
+  - `closeSocket()` - Close the shared UDP socket
 
 #### 3. **effects.js** - LED Effect Engine
 

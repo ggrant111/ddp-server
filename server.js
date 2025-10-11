@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
-import { createDdpPacket, sendUdp } from "./ddp.js";
+import { sendDdpFrame } from "./ddp.js";
 import { readJson, writeJson, upsertItem, deleteItem } from "./storage.js";
 import { listEffects, renderEffect } from "./effects.js";
 import { makeScheduler, readSchedules, writeSchedules } from "./scheduler.js";
@@ -182,9 +182,8 @@ app.post("/ddp/fullframe", async (req, res) => {
     const { ip, port = 4048, rgbBase64 } = req.body || {};
     if (!ip || !rgbBase64)
       return res.status(400).json({ error: "ip and rgbBase64 are required" });
-    const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({ rgbBuffer: rgb, offset: 0 });
-    await sendUdp({ host: ip, port, packet });
+  const rgb = Buffer.from(rgbBase64, "base64");
+  await sendDdpFrame({ host: ip, rgbBuffer: rgb, port });
     res.json({ ok: true, bytes: rgb.length });
   } catch (e) {
     res.status(500).json({ error: String(e) });
@@ -197,11 +196,12 @@ app.post("/ddp/region", async (req, res) => {
     if (!ip || !rgbBase64)
       return res.status(400).json({ error: "ip and rgbBase64 are required" });
     const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({
+    await sendDdpFrame({
+      host: ip,
       rgbBuffer: rgb,
-      offset: Number(offset) || 0,
+      port,
+      baseOffset: Number(offset) || 0,
     });
-    await sendUdp({ host: ip, port, packet });
     res.json({ ok: true, bytes: rgb.length, offset: Number(offset) || 0 });
   } catch (e) {
     res.status(500).json({ error: String(e) });
@@ -221,11 +221,7 @@ app.post("/api/send/device-frame", async (req, res) => {
     if (!dev)
       return res.status(404).json({ error: `Device not found: ${deviceId}` });
     const rgb = Buffer.from(rgbBase64, "base64");
-    const packet = createDdpPacket({
-      rgbBuffer: rgb,
-      offset: Number(offset) || 0,
-    });
-    await sendUdp({ host: dev.ip, port, packet });
+    await sendDdpFrame({ host: dev.ip, rgbBuffer: rgb, port, baseOffset: Number(offset) || 0 });
     res.json({
       ok: true,
       bytes: rgb.length,
@@ -273,10 +269,9 @@ app.post("/api/send/virtual-frame", async (req, res) => {
       const dev = byId[seg.deviceId];
       if (!dev) continue;
       const segLen = seg.stop - seg.start;
-      const slice = rgb.subarray(cursor, cursor + segLen * 3);
-      cursor += segLen * 3;
-      const packet = createDdpPacket({ rgbBuffer: slice, offset: seg.start });
-      await sendUdp({ host: dev.ip, port, packet });
+  const slice = rgb.subarray(cursor, cursor + segLen * 3);
+  cursor += segLen * 3;
+  await sendDdpFrame({ host: dev.ip, rgbBuffer: slice, port, baseOffset: seg.start });
     }
 
     res.json({ ok: true, totalBytes: rgb.length, totalLeds });
@@ -343,8 +338,7 @@ app.post("/api/effects/stop", async (req, res) => {
 
 async function sendToDeviceBuffer(device, buf, offset = 0, port = 4048) {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf); // <-- convert here
-  const packet = createDdpPacket({ rgbBuffer: b, offset });
-  await sendUdp({ host: device.ip, port, packet });
+  await sendDdpFrame({ host: device.ip, rgbBuffer: b, port, baseOffset: offset });
 }
 
 async function sendToVirtualBuffer(virtual, devicesById, buf, port = 4048) {
@@ -428,8 +422,7 @@ setInterval(async () => {
     // Now send exactly one packet per device per tick
     for (const d of devices) {
       const buf = Buffer.from(deviceFrames[d.id]);
-      const packet = createDdpPacket({ rgbBuffer: buf, offset: 0 });
-      await sendUdp({ host: d.ip, port: 4048, packet });
+      await sendDdpFrame({ host: d.ip, rgbBuffer: buf, port: 4048 });
     }
   } catch (e) {
     // keep loop alive

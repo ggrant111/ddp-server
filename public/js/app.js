@@ -198,6 +198,13 @@ class App {
     const formData = new FormData(form);
     const virtualId = formData.get("virtualId");
     const color = formData.get("color");
+    // intensity can be provided as a form field or separate range input
+    let intensity = formData.get("intensity");
+    if (!intensity) {
+      const iEl = document.getElementById('solid-intensity');
+      intensity = iEl ? iEl.value : 100;
+    }
+    intensity = Number(intensity) || 100;
 
     try {
       const virtual =
@@ -214,15 +221,16 @@ class App {
         0
       );
 
-      const r = parseInt(color.slice(1, 3), 16);
-      const g = parseInt(color.slice(3, 5), 16);
-      const b = parseInt(color.slice(5, 7), 16);
+  const r = parseInt(color.slice(1, 3), 16);
+  const g = parseInt(color.slice(3, 5), 16);
+  const b = parseInt(color.slice(5, 7), 16);
+  const scale = Math.max(0, Math.min(1, intensity / 100));
 
       const bytes = new Uint8Array(total * 3);
       for (let i = 0; i < total; i++) {
-        bytes[i * 3] = r;
-        bytes[i * 3 + 1] = g;
-        bytes[i * 3 + 2] = b;
+        bytes[i * 3] = Math.round(r * scale);
+        bytes[i * 3 + 1] = Math.round(g * scale);
+        bytes[i * 3 + 2] = Math.round(b * scale);
       }
 
       const rgbBase64 = btoa(String.fromCharCode(...bytes));

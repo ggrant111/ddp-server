@@ -180,38 +180,37 @@ export class PageManager {
               Quick Test
             </h3>
             <form id="solid-form" class="form">
-              <div class="form__group">
+              <div class="form__group two-column-grid">
                 <label for="solid-virtual" class="form__label">Virtual Device</label>
                 <select name="virtualId" id="solid-virtual" class="form__select" required>
                   <option value="">Select a virtual device...</option>
                 </select>
               </div>
-              
+
               <div class="form__group">
-                <label for="solid-color" class="form__label">Color</label>
-                <div class="color-input">
-                  <input
-                    id="solid-color"
-                    type="color"
-                    name="color"
-                    value="#ff0000"
-                    class="form__color"
-                    aria-describedby="solid-color-help"
-                  />
-                  <span
-                    class="color-input__preview"
-                    style="background-color: #ff0000"
-                  ></span>
+                <label class="form__label">Color</label>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <div class="color-input">
+                    <input id="solid-color" type="color" name="color" value="#ff0000" class="form__color hidden-picker" aria-describedby="solid-color-help" />
+                    <div class="color-input__preview" aria-hidden="false" aria-label="Choose color" role="button"></div>
+                  </div>
+                  <input id="solid-hex" type="text" class="form__input hex-input" value="#FF0000" aria-label="Hex color" />
+                  <div class="flex-grow">
+                    <label for="solid-intensity" class="form__label" style="margin-bottom:4px;font-size:0.85rem;">Intensity</label>
+                    <input id="solid-intensity" type="range" min="0" max="100" value="100" />
+                  </div>
                 </div>
-                <small id="solid-color-help" class="form__help"
-                  >Choose a color to send to the virtual device</small
-                >
+                <small id="solid-color-help" class="form__help">Choose a color and intensity to send to the virtual device</small>
+                <div class="strip-preview" aria-hidden="true"><div class="strip-fill" aria-hidden="true"></div></div>
               </div>
-              
-              <button type="submit" class="btn btn--primary">
-                <i class="fas fa-paper-plane"></i>
-                <span class="btn__text">Send Solid Color</span>
-              </button>
+
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button type="submit" class="btn btn--primary">
+                  <i class="fas fa-paper-plane"></i>
+                  <span class="btn__text">Send Solid Color</span>
+                </button>
+                <button type="button" id="solid-fill-quick" class="btn btn--secondary">Fill Preview</button>
+              </div>
             </form>
           </div>
         </div>
@@ -324,6 +323,161 @@ export class PageManager {
     }
 
     this.updateSolidVirtualSelect();
+
+    // Wire up the quick-test controls: color picker, hex input, intensity, preview
+    try {
+      const colorInput = document.getElementById('solid-color');
+      const hexInput = document.getElementById('solid-hex');
+      const intensity = document.getElementById('solid-intensity');
+      const colorPreview = document.querySelector('.color-input__preview');
+      const stripPreview = document.querySelector('.strip-preview');
+
+      const setPreview = (hex, intenPct = 100) => {
+        // apply intensity by scaling RGB
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        const scale = Math.max(0, Math.min(1, intenPct / 100));
+        const rr = Math.round(r * scale);
+        const gg = Math.round(g * scale);
+        const bb = Math.round(b * scale);
+        const css = `rgb(${rr}, ${gg}, ${bb})`;
+        if (colorPreview) {
+          colorPreview.style.backgroundColor = css;
+          colorPreview.textContent = hex.toUpperCase();
+          colorPreview.style.color = (rr + gg + bb) / 3 > 160 ? '#000' : '#fff';
+        }
+        if (stripPreview) {
+          stripPreview.style.background = `linear-gradient(90deg, ${css}, ${css})`;
+        }
+      };
+
+      if (colorInput && hexInput) {
+        // initialize values
+        hexInput.value = colorInput.value.toUpperCase();
+        setPreview(colorInput.value, Number(intensity?.value || 100));
+
+        colorInput.addEventListener('input', (e) => {
+          const v = e.target.value.toUpperCase();
+          if (hexInput) hexInput.value = v;
+          setPreview(v, Number(intensity?.value || 100));
+        });
+
+        hexInput.addEventListener('change', (e) => {
+          const v = (e.target.value || '').trim();
+          // normalize hex to #rrggbb
+          const normalized = v.startsWith('#') ? v : `#${v}`;
+          if (/^#?[0-9A-Fa-f]{6}$/.test(normalized)) {
+            const hx = normalized.startsWith('#') ? normalized : `#${normalized}`;
+            colorInput.value = hx;
+            hexInput.value = hx.toUpperCase();
+            setPreview(hx, Number(intensity?.value || 100));
+          } else {
+            // revert invalid
+            hexInput.value = colorInput.value.toUpperCase();
+          }
+        });
+      }
+
+      // Make the preview clickable to open the native color picker (and keyboard accessible)
+      if (colorPreview && colorInput) {
+        colorPreview.tabIndex = 0;
+        const openNativePicker = () => {
+          try {
+            // Create a temporary color input that we can click — some browsers
+            // block programmatic clicks on off-screen inputs, so this reliably
+            // opens the native color picker. Forward changes to the real input.
+            const tmp = document.createElement('input');
+            tmp.type = 'color';
+            tmp.value = colorInput.value || '#ffffff';
+            // Make it tiny and transparent but not display:none
+            tmp.style.position = 'fixed';
+            tmp.style.left = '0';
+            tmp.style.top = '0';
+            tmp.style.width = '1px';
+            tmp.style.height = '1px';
+            tmp.style.opacity = '0';
+            tmp.style.zIndex = '99999';
+            document.body.appendChild(tmp);
+            tmp.addEventListener('input', (e) => {
+              const v = (e.target.value || '').toUpperCase();
+              try {
+                colorInput.value = v;
+                if (hexInput) hexInput.value = v;
+                setPreview(v, Number(intensity?.value || 100));
+                // also trigger the original input listeners by dispatching an input event
+                colorInput.dispatchEvent(new Event('input', { bubbles: true }));
+              } catch (err) {}
+            });
+            tmp.addEventListener('blur', () => { try { tmp.remove(); } catch (e) {} });
+            tmp.addEventListener('change', () => { try { tmp.remove(); } catch (e) {} });
+            tmp.focus();
+            tmp.click();
+          } catch (err) {
+            // fallback to trying to click the hidden input directly
+            try { colorInput.click(); } catch (e) {}
+          }
+        };
+
+        colorPreview.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          openNativePicker();
+        });
+
+        colorPreview.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            openNativePicker();
+          }
+        });
+      }
+
+      if (intensity) {
+        intensity.addEventListener('input', () => {
+          const hx = colorInput ? colorInput.value : '#000000';
+          setPreview(hx, Number(intensity.value));
+        });
+      }
+
+      const fillBtn = document.getElementById('solid-fill-quick');
+      const stripFill = document.querySelector('.strip-preview .strip-fill');
+      if (fillBtn) {
+        fillBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          // Fill preview visually: color + intensity and animate a fill bar
+          const hx = colorInput ? colorInput.value : '#000000';
+          const inten = Number(intensity?.value || 100);
+          // update base preview as well
+          setPreview(hx, inten);
+          if (stripFill) {
+            // apply color scaled by intensity
+            const r = parseInt(hx.slice(1, 3), 16);
+            const g = parseInt(hx.slice(3, 5), 16);
+            const b = parseInt(hx.slice(5, 7), 16);
+            const scale = Math.max(0, Math.min(1, inten / 100));
+            const rr = Math.round(r * scale);
+            const gg = Math.round(g * scale);
+            const bb = Math.round(b * scale);
+            stripFill.style.background = `rgb(${rr}, ${gg}, ${bb})`;
+            // animate width from 0 to 100% then hold for a moment
+            stripFill.style.transition = 'width 420ms ease';
+            stripFill.style.width = '0%';
+            // force reflow then animate
+            void stripFill.offsetWidth;
+            stripFill.style.width = '100%';
+            // after 900ms, shrink back to 0 to indicate temporary preview
+            setTimeout(() => {
+              try {
+                stripFill.style.transition = 'width 320ms ease';
+                stripFill.style.width = '0%';
+              } catch (err) {}
+            }, 900);
+          }
+        });
+      }
+    } catch (err) {
+      // ignore UI wiring errors
+    }
 
     // Populate stats from app state if available
     const setCount = (id, n) => {

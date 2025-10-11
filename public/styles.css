@@ -398,6 +398,53 @@ body.nav-open {
   margin-bottom: var(--space-xl);
 }
 
+/* Quick Test / Color picker improvements */
+.dashboard__card .form {
+  display: grid;
+  gap: var(--space-sm);
+}
+.color-input {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.form__color {
+  width: 48px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border-primary);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.color-input__preview {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-primary);
+  color: var(--color-text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Make quick test card slightly more compact and modern */
+.dashboard__card {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Ensure form buttons align */
+.dashboard__card .btn {
+  margin-top: var(--space-sm);
+}
+
 .page__title {
   display: flex;
   align-items: center;
@@ -843,6 +890,16 @@ body.nav-open {
   cursor: pointer;
 }
 
+/* Hide the native color input but keep it accessible for screen readers and programmatic clicking */
+.hidden-picker {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+}
+
 /* Color input wrapper */
 .color-input {
   position: relative;
@@ -852,7 +909,7 @@ body.nav-open {
 }
 
 .color-input__preview {
-  width: 40px;
+  min-width: 40px;
   height: 40px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border-primary);
@@ -863,10 +920,43 @@ body.nav-open {
   color: var(--color-text-inverse);
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
   transition: transform var(--transition-fast);
+  cursor: pointer;
 }
 
 .color-input__preview:hover {
   transform: scale(1.05);
+}
+
+/* small horizontal strip preview used in Quick Test */
+.strip-preview {
+  width: 100%;
+  height: 14px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-primary);
+  overflow: hidden;
+}
+
+.strip-preview { margin-top: 8px; }
+
+/* animated fill inside the strip preview for quick visual feedback */
+.strip-preview .strip-fill {
+  width: 0%;
+  height: 100%;
+  background: transparent;
+  transition: width 420ms ease;
+}
+
+/* Constrain selects in compact dashboard cards to avoid overflowing the card */
+.dashboard__card .form__select {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Ensure strip-preview doesn't cause overflow and respects container padding */
+.dashboard__card .strip-preview {
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
 /* Segments */
@@ -897,6 +987,27 @@ body.nav-open {
   display: grid;
   grid-template-columns: 120px 1fr;
   gap: var(--space-sm);
+}
+
+@media (max-width: 520px) {
+  .two-column-grid {
+    grid-template-columns: 1fr;
+  }
+  .dashboard__card .form__select {
+    width: 100%;
+  }
+}
+
+/* helper: flexible grow container that can shrink on small screens */
+.flex-grow {
+  flex: 1 1 0px;
+  min-width: 0; /* allow it to shrink below content width */
+}
+
+.hex-input {
+  max-width: 110px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .segments {

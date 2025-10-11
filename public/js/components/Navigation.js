@@ -23,7 +23,7 @@ export class Navigation {
       <nav class="nav" role="navigation" aria-label="Main navigation">
         <div class="nav__content">
           <div class="nav__brand">
-            <h1 class="nav__title">DDP Virtual Bridge</h1>
+            <h1 class="nav__title">WLED HUB</h1>
           </div>
           
           <button class="nav__toggle" aria-label="Toggle navigation menu" aria-expanded="false">

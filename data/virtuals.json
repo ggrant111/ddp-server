@@ -1,34 +1,33 @@
 [
   {
-    "id": "House",
-    "name": "House",
-    "segments": [
-      {
-        "deviceId": "House",
-        "start": 0,
-        "stop": 200
-      }
-    ]
-  },
-  {
-    "id": "c1",
-    "name": "c1",
+    "id": "test",
+    "name": "test",
     "segments": [
       {
         "deviceId": "Chromance",
-        "start": 0,
-        "stop": 200
+        "start": 25,
+        "stop": 99
+      },
+      {
+        "deviceId": "Fireplace",
+        "start": 1,
+        "stop": 50
       }
     ]
   },
   {
-    "id": "f1",
-    "name": "Fireplace",
+    "id": "tes",
+    "name": "tes",
     "segments": [
       {
-        "deviceId": "Fireplace",
-        "start": 0,
-        "stop": 120
+        "deviceId": "Chromance",
+        "start": 1,
+        "stop": 50
+      },
+      {
+        "deviceId": "Chromance",
+        "start": 100,
+        "stop": 200
       }
     ]
   }

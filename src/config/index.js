@@ -32,4 +32,9 @@ export const config = {
     headers: ["Content-Type", "Authorization"],
     privateNetwork: true,
   },
+  webhooks: {
+    // Optional: set to a URL to receive stream change notifications
+    streamsUrl: process.env.STREAMS_WEBHOOK_URL || null,
+    secret: process.env.STREAMS_WEBHOOK_SECRET || null,
+  },
 };

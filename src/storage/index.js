@@ -25,7 +25,8 @@ async function ensureFiles() {
     try {
       await fs.access(file);
     } catch {
-      const defaultContent = key === "schedulerState" ? "{}" : "[]";
+      const defaultContent =
+        key === "schedulerState" || key === "active" ? "{}" : "[]";
       await fs.writeFile(file, defaultContent, "utf-8");
     }
   }

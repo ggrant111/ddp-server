@@ -1,1 +1,34 @@
-[]
+[
+  {
+    "id": "test",
+    "name": "test",
+    "enabled": false,
+    "targetType": null,
+    "targetId": null,
+    "effectId": "rainbow_cycle",
+    "params": {},
+    "mode": "once",
+    "targetIds": [
+      "device:desk",
+      "device:Chromance",
+      "device:Fireplace",
+      "device:Cabinets",
+      "device:House"
+    ],
+    "onceAt": "2025-10-12T06:36:00.000Z",
+    "durationSec": 300
+  },
+  {
+    "id": "testscene",
+    "name": "testscene",
+    "enabled": false,
+    "sceneId": "1st-scene",
+    "targetType": null,
+    "targetId": null,
+    "effectId": "",
+    "params": {},
+    "mode": "once",
+    "onceAt": "2025-10-12T06:38:00.000Z",
+    "durationSec": 300
+  }
+]

@@ -60,11 +60,17 @@ export class SceneService {
     // Replace active state with scene's entries
     const nextActive = {};
     for (const entry of scene.entries) {
-      const tt = entry.targetType ? String(entry.targetType).trim().toLowerCase() : "";
+      const tt = entry.targetType
+        ? String(entry.targetType).trim().toLowerCase()
+        : "";
       const tid = entry.targetId ? String(entry.targetId).trim() : "";
       const ef = entry.effectId ? String(entry.effectId).trim() : "";
       if (!tt || !tid || !ef) {
-        console.warn("Skipping invalid scene entry in sceneService.activateScene", sceneId, entry);
+        console.warn(
+          "Skipping invalid scene entry in sceneService.activateScene",
+          sceneId,
+          entry
+        );
         continue;
       }
       const key = effectService.targetKey(tt, tid);
@@ -76,6 +82,14 @@ export class SceneService {
 
     effectService.active = nextActive;
     await effectService.saveActive();
+
+    // Ensure render loop is running so scenes take effect even after Stop All
+    try {
+      const renderService = globalThis.__app?.locals?.renderService || null;
+      if (renderService && typeof renderService.ensureRunning === "function") {
+        await renderService.ensureRunning();
+      }
+    } catch {}
 
     return { ok: true, applied: Object.keys(nextActive).length };
   }

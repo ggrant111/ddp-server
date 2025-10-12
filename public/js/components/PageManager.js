@@ -50,6 +50,12 @@ export class PageManager {
       component: () => this.renderSchedules(),
       icon: "⏰",
     });
+
+    this.pages.set("streams", {
+      title: "Streams",
+      component: () => this.renderStreams(),
+      icon: "📡",
+    });
   }
 
   attachEventListeners() {
@@ -109,6 +115,9 @@ export class PageManager {
         break;
       case "schedules":
         this.initializeSchedulePage();
+        break;
+      case "streams":
+        this.initializeStreamsPage();
         break;
       case "dashboard":
         this.initializeDashboardPage();
@@ -171,6 +180,33 @@ export class PageManager {
                 <i class="fas fa-network-wired"></i>
                 <span class="btn__text">Add Virtual Device</span>
               </button>
+            </div>
+            <div style="margin-top:var(--space-md);">
+              <div class="form__label" style="margin-bottom:var(--space-sm);">Scenes</div>
+              <div id="quick-scenes" style="display:flex;flex-wrap:wrap;gap:var(--space-sm);"></div>
+            </div>
+          </div>
+          
+          <div class="dashboard__card">
+            <h3 class="dashboard__card-title">
+              <i class="fas fa-stream"></i>
+              Active Streams
+            </h3>
+            <div id="dashboard-streams" class="dashboard__streams">
+              <div class="streams-preview">
+                <div class="streams-preview__count" id="streams-count">0</div>
+                <div class="streams-preview__label">Active Streams</div>
+              </div>
+              <div class="streams-preview__actions">
+                <button class="btn btn--secondary btn--small" id="view-streams">
+                  <i class="fas fa-eye"></i>
+                  View All
+                </button>
+                <button class="btn btn--danger btn--small" id="stop-all-streams-dashboard">
+                  <i class="fas fa-stop"></i>
+                  Stop All
+                </button>
+              </div>
             </div>
           </div>
           
@@ -312,6 +348,33 @@ export class PageManager {
     `;
   }
 
+  renderStreams() {
+    return `
+      <div class="page-section">
+        <div class="page-section__header">
+          
+          <div class="page-section__actions">
+            <button class="btn btn--danger" id="stop-all-streams">
+              <i class="fas fa-stop"></i>
+              Stop All Streams
+            </button>
+            <button class="btn btn--secondary" id="refresh-streams">
+              <i class="fas fa-refresh"></i>
+              Refresh
+            </button>
+          </div>
+        </div>
+        
+        <div id="streams" class="streams-container" role="list" aria-label="Active streams">
+          <div class="card-item__empty">
+            <i class="fas fa-stream"></i>
+            <p>No active streams</p>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   // Page initializers
   initializeDashboardPage() {
     // Initialize dashboard-specific components
@@ -322,15 +385,34 @@ export class PageManager {
       this.checkHealth();
     }
 
+    // Ensure health status is updated after a short delay to allow for async operations
+    setTimeout(() => {
+      if (window.app && typeof window.app.checkHealth === "function") {
+        window.app.checkHealth().catch(() => {});
+      }
+    }, 100);
+
+    // Also update dashboard health status directly
+    setTimeout(() => {
+      this.checkHealth();
+    }, 150);
+
+    // Update dashboard stats after a short delay to ensure data is loaded
+    setTimeout(() => {
+      if (typeof this.updateDashboardStats === "function") {
+        this.updateDashboardStats();
+      }
+    }, 200);
+
     this.updateSolidVirtualSelect();
 
     // Wire up the quick-test controls: color picker, hex input, intensity, preview
     try {
-      const colorInput = document.getElementById('solid-color');
-      const hexInput = document.getElementById('solid-hex');
-      const intensity = document.getElementById('solid-intensity');
-      const colorPreview = document.querySelector('.color-input__preview');
-      const stripPreview = document.querySelector('.strip-preview');
+      const colorInput = document.getElementById("solid-color");
+      const hexInput = document.getElementById("solid-hex");
+      const intensity = document.getElementById("solid-intensity");
+      const colorPreview = document.querySelector(".color-input__preview");
+      const stripPreview = document.querySelector(".strip-preview");
 
       const setPreview = (hex, intenPct = 100) => {
         // apply intensity by scaling RGB
@@ -345,7 +427,7 @@ export class PageManager {
         if (colorPreview) {
           colorPreview.style.backgroundColor = css;
           colorPreview.textContent = hex.toUpperCase();
-          colorPreview.style.color = (rr + gg + bb) / 3 > 160 ? '#000' : '#fff';
+          colorPreview.style.color = (rr + gg + bb) / 3 > 160 ? "#000" : "#fff";
         }
         if (stripPreview) {
           stripPreview.style.background = `linear-gradient(90deg, ${css}, ${css})`;
@@ -357,18 +439,20 @@ export class PageManager {
         hexInput.value = colorInput.value.toUpperCase();
         setPreview(colorInput.value, Number(intensity?.value || 100));
 
-        colorInput.addEventListener('input', (e) => {
+        colorInput.addEventListener("input", (e) => {
           const v = e.target.value.toUpperCase();
           if (hexInput) hexInput.value = v;
           setPreview(v, Number(intensity?.value || 100));
         });
 
-        hexInput.addEventListener('change', (e) => {
-          const v = (e.target.value || '').trim();
+        hexInput.addEventListener("change", (e) => {
+          const v = (e.target.value || "").trim();
           // normalize hex to #rrggbb
-          const normalized = v.startsWith('#') ? v : `#${v}`;
+          const normalized = v.startsWith("#") ? v : `#${v}`;
           if (/^#?[0-9A-Fa-f]{6}$/.test(normalized)) {
-            const hx = normalized.startsWith('#') ? normalized : `#${normalized}`;
+            const hx = normalized.startsWith("#")
+              ? normalized
+              : `#${normalized}`;
             colorInput.value = hx;
             hexInput.value = hx.toUpperCase();
             setPreview(hx, Number(intensity?.value || 100));
@@ -387,45 +471,55 @@ export class PageManager {
             // Create a temporary color input that we can click — some browsers
             // block programmatic clicks on off-screen inputs, so this reliably
             // opens the native color picker. Forward changes to the real input.
-            const tmp = document.createElement('input');
-            tmp.type = 'color';
-            tmp.value = colorInput.value || '#ffffff';
+            const tmp = document.createElement("input");
+            tmp.type = "color";
+            tmp.value = colorInput.value || "#ffffff";
             // Make it tiny and transparent but not display:none
-            tmp.style.position = 'fixed';
-            tmp.style.left = '0';
-            tmp.style.top = '0';
-            tmp.style.width = '1px';
-            tmp.style.height = '1px';
-            tmp.style.opacity = '0';
-            tmp.style.zIndex = '99999';
+            tmp.style.position = "fixed";
+            tmp.style.left = "0";
+            tmp.style.top = "0";
+            tmp.style.width = "1px";
+            tmp.style.height = "1px";
+            tmp.style.opacity = "0";
+            tmp.style.zIndex = "99999";
             document.body.appendChild(tmp);
-            tmp.addEventListener('input', (e) => {
-              const v = (e.target.value || '').toUpperCase();
+            tmp.addEventListener("input", (e) => {
+              const v = (e.target.value || "").toUpperCase();
               try {
                 colorInput.value = v;
                 if (hexInput) hexInput.value = v;
                 setPreview(v, Number(intensity?.value || 100));
                 // also trigger the original input listeners by dispatching an input event
-                colorInput.dispatchEvent(new Event('input', { bubbles: true }));
+                colorInput.dispatchEvent(new Event("input", { bubbles: true }));
               } catch (err) {}
             });
-            tmp.addEventListener('blur', () => { try { tmp.remove(); } catch (e) {} });
-            tmp.addEventListener('change', () => { try { tmp.remove(); } catch (e) {} });
+            tmp.addEventListener("blur", () => {
+              try {
+                tmp.remove();
+              } catch (e) {}
+            });
+            tmp.addEventListener("change", () => {
+              try {
+                tmp.remove();
+              } catch (e) {}
+            });
             tmp.focus();
             tmp.click();
           } catch (err) {
             // fallback to trying to click the hidden input directly
-            try { colorInput.click(); } catch (e) {}
+            try {
+              colorInput.click();
+            } catch (e) {}
           }
         };
 
-        colorPreview.addEventListener('click', (ev) => {
+        colorPreview.addEventListener("click", (ev) => {
           ev.preventDefault();
           openNativePicker();
         });
 
-        colorPreview.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter' || ev.key === ' ') {
+        colorPreview.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
             ev.preventDefault();
             openNativePicker();
           }
@@ -433,19 +527,19 @@ export class PageManager {
       }
 
       if (intensity) {
-        intensity.addEventListener('input', () => {
-          const hx = colorInput ? colorInput.value : '#000000';
+        intensity.addEventListener("input", () => {
+          const hx = colorInput ? colorInput.value : "#000000";
           setPreview(hx, Number(intensity.value));
         });
       }
 
-      const fillBtn = document.getElementById('solid-fill-quick');
-      const stripFill = document.querySelector('.strip-preview .strip-fill');
+      const fillBtn = document.getElementById("solid-fill-quick");
+      const stripFill = document.querySelector(".strip-preview .strip-fill");
       if (fillBtn) {
-        fillBtn.addEventListener('click', (e) => {
+        fillBtn.addEventListener("click", (e) => {
           e.preventDefault();
           // Fill preview visually: color + intensity and animate a fill bar
-          const hx = colorInput ? colorInput.value : '#000000';
+          const hx = colorInput ? colorInput.value : "#000000";
           const inten = Number(intensity?.value || 100);
           // update base preview as well
           setPreview(hx, inten);
@@ -460,16 +554,16 @@ export class PageManager {
             const bb = Math.round(b * scale);
             stripFill.style.background = `rgb(${rr}, ${gg}, ${bb})`;
             // animate width from 0 to 100% then hold for a moment
-            stripFill.style.transition = 'width 420ms ease';
-            stripFill.style.width = '0%';
+            stripFill.style.transition = "width 420ms ease";
+            stripFill.style.width = "0%";
             // force reflow then animate
             void stripFill.offsetWidth;
-            stripFill.style.width = '100%';
+            stripFill.style.width = "100%";
             // after 900ms, shrink back to 0 to indicate temporary preview
             setTimeout(() => {
               try {
-                stripFill.style.transition = 'width 320ms ease';
-                stripFill.style.width = '0%';
+                stripFill.style.transition = "width 320ms ease";
+                stripFill.style.width = "0%";
               } catch (err) {}
             }, 900);
           }
@@ -486,20 +580,74 @@ export class PageManager {
     };
 
     if (window.app) {
-      setCount('stat-devices-count', (window.app.devices || []).length);
-      setCount('stat-virtuals-count', (window.app.virtuals || []).length);
-      setCount('stat-effects-count', (window.app.effects || []).length);
+      setCount("stat-devices-count", (window.app.devices || []).length);
+      setCount("stat-virtuals-count", (window.app.virtuals || []).length);
+      setCount("stat-effects-count", (window.app.effects || []).length);
       // scenes and schedules are fetched via API so request them
     }
 
-    // Fetch scenes and schedules counts
+    // Fetch scenes, schedules, and streams counts
     (async () => {
       try {
         if (window.app && window.app.api) {
-          const scenes = await window.app.api.getScenes();
-          const schedules = await window.app.api.getSchedules();
-          setCount('stat-scenes-count', (scenes || []).length);
-          setCount('stat-schedules-count', (schedules || []).length);
+          const [scenes, schedules, streams] = await Promise.all([
+            window.app.api.getScenes(),
+            window.app.api.getSchedules(),
+            window.app.api.getStreams(),
+          ]);
+          setCount("stat-scenes-count", (scenes || []).length);
+          setCount("stat-schedules-count", (schedules || []).length);
+          setCount("streams-count", (streams?.streams || []).length);
+
+          // Render quick scenes cards
+          const wrap = document.getElementById("quick-scenes");
+          if (wrap) {
+            if (!scenes || scenes.length === 0) {
+              wrap.innerHTML = `<div class="form__help">No scenes yet.</div>`;
+            } else {
+              wrap.innerHTML = scenes
+                .map(
+                  (s) => `
+                <button class="btn btn--secondary btn--small" data-action="activate-scene" data-scene-id="${
+                  s.id
+                }" title="Activate scene ${s.name || s.id}">
+                  <i class="fas fa-theater-masks"></i>
+                  <span class="btn__text">${(s.name || s.id)
+                    .toString()
+                    .slice(0, 24)}</span>
+                </button>
+              `
+                )
+                .join("");
+              // Bind handlers
+              wrap
+                .querySelectorAll('[data-action="activate-scene"]')
+                .forEach((el) => {
+                  el.addEventListener("click", async (ev) => {
+                    ev.preventDefault();
+                    const id = el.getAttribute("data-scene-id");
+                    try {
+                      await window.app.api.activateScene(id);
+                      // bump streams count after activation
+                      const streams2 = await window.app.api.getStreams();
+                      setCount(
+                        "streams-count",
+                        (streams2?.streams || []).length
+                      );
+                      // light success toast
+                      const messageEl = document.createElement("div");
+                      messageEl.className = "message message--success";
+                      messageEl.style.cssText = `position: fixed; top: 20px; right: 20px; padding: 12px 16px; border-radius: 6px; background: #10b981; color: white; font-size: 14px; z-index: 1000; box-shadow: 0 4px 6px rgba(0,0,0,0.1);`;
+                      messageEl.textContent = `Activated scene: ${id}`;
+                      document.body.appendChild(messageEl);
+                      setTimeout(() => messageEl.remove(), 2400);
+                    } catch (e) {
+                      alert("Failed to activate scene: " + (e?.message || e));
+                    }
+                  });
+                });
+            }
+          }
         }
       } catch (err) {
         // ignore
@@ -509,37 +657,101 @@ export class PageManager {
     // Wire click handlers to navigate to pages
     // Prefer using the app navigation API when available so internal state and history stay in sync
     const navTo = (p) => {
-      if (window.app && window.app.navigation && typeof window.app.navigation.navigateToPage === 'function') {
+      if (
+        window.app &&
+        window.app.navigation &&
+        typeof window.app.navigation.navigateToPage === "function"
+      ) {
         window.app.navigation.navigateToPage(p);
       } else {
-        window.dispatchEvent(new CustomEvent('pagechange', { detail: { page: p } }));
+        window.dispatchEvent(
+          new CustomEvent("pagechange", { detail: { page: p } })
+        );
       }
     };
     const byId = (i) => document.getElementById(i);
-    const devicesCard = byId('stat-devices');
-    const virtualsCard = byId('stat-virtuals');
-    const effectsCard = byId('stat-effects');
-    const scenesCard = byId('stat-scenes');
-    const schedulesCard = byId('stat-schedules');
+    const devicesCard = byId("stat-devices");
+    const virtualsCard = byId("stat-virtuals");
+    const effectsCard = byId("stat-effects");
+    const scenesCard = byId("stat-scenes");
+    const schedulesCard = byId("stat-schedules");
 
     const makeClickable = (el, page) => {
       if (!el) return;
       el.tabIndex = 0;
-      el.setAttribute('role', 'button');
+      el.setAttribute("role", "button");
       el.onclick = () => navTo(page);
       el.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           navTo(page);
         }
       };
     };
 
-    makeClickable(devicesCard, 'devices');
-    makeClickable(virtualsCard, 'virtuals');
-    makeClickable(effectsCard, 'effects');
-    makeClickable(scenesCard, 'scenes');
-    makeClickable(schedulesCard, 'schedules');
+    makeClickable(devicesCard, "devices");
+    makeClickable(virtualsCard, "virtuals");
+    makeClickable(effectsCard, "effects");
+    makeClickable(scenesCard, "scenes");
+    makeClickable(schedulesCard, "schedules");
+
+    // Setup dashboard streams buttons
+    const viewStreamsBtn = document.getElementById("view-streams");
+    const stopAllStreamsDashboardBtn = document.getElementById(
+      "stop-all-streams-dashboard"
+    );
+
+    if (viewStreamsBtn) {
+      viewStreamsBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        navTo("streams");
+      });
+    }
+
+    if (stopAllStreamsDashboardBtn) {
+      stopAllStreamsDashboardBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (
+          confirm(
+            "Stop all active streams? This will turn off all LED effects."
+          )
+        ) {
+          try {
+            if (window.app && window.app.api) {
+              await window.app.api.stopAllStreams();
+              // Refresh the streams count
+              const streams = await window.app.api.getStreams();
+              setCount("streams-count", (streams?.streams || []).length);
+              // Show success message
+              const messageEl = document.createElement("div");
+              messageEl.className = "message message--success";
+              messageEl.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 12px 16px;
+                border-radius: 6px;
+                background: #10b981;
+                color: white;
+                font-size: 14px;
+                z-index: 1000;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+              `;
+              messageEl.textContent = "All streams stopped";
+              document.body.appendChild(messageEl);
+              setTimeout(() => {
+                if (messageEl.parentNode) {
+                  messageEl.parentNode.removeChild(messageEl);
+                }
+              }, 3000);
+            }
+          } catch (error) {
+            console.error("Failed to stop all streams:", error);
+            alert("Failed to stop all streams: " + error.message);
+          }
+        }
+      });
+    }
 
     // expose a refresh function to update counts later
     this.updateDashboardStats = () => {
@@ -549,16 +761,20 @@ export class PageManager {
           if (el) el.textContent = String(n || 0);
         };
         if (window.app) {
-          setCount('stat-devices-count', (window.app.devices || []).length);
-          setCount('stat-virtuals-count', (window.app.virtuals || []).length);
-          setCount('stat-effects-count', (window.app.effects || []).length);
+          setCount("stat-devices-count", (window.app.devices || []).length);
+          setCount("stat-virtuals-count", (window.app.virtuals || []).length);
+          setCount("stat-effects-count", (window.app.effects || []).length);
         }
         (async () => {
           if (window.app && window.app.api) {
-            const scenes = await window.app.api.getScenes();
-            const schedules = await window.app.api.getSchedules();
-            setCount('stat-scenes-count', (scenes || []).length);
-            setCount('stat-schedules-count', (schedules || []).length);
+            const [scenes, schedules, streams] = await Promise.all([
+              window.app.api.getScenes(),
+              window.app.api.getSchedules(),
+              window.app.api.getStreams(),
+            ]);
+            setCount("stat-scenes-count", (scenes || []).length);
+            setCount("stat-schedules-count", (schedules || []).length);
+            setCount("streams-count", (streams?.streams || []).length);
           }
         })();
       } catch (err) {
@@ -640,6 +856,41 @@ export class PageManager {
     }
   }
 
+  initializeStreamsPage() {
+    // Initialize stream management
+    if (window.app && window.app.streamManager) {
+      // Update container reference to the new DOM element
+      window.app.streamManager.container = document.getElementById("streams");
+      if (window.app.streamManager.container) {
+        window.app.streamManager.initialize();
+      }
+    }
+
+    // Setup stop all streams button
+    const stopAllBtn = document.getElementById("stop-all-streams");
+    if (stopAllBtn && window.app && window.app.streamManager) {
+      stopAllBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        if (
+          confirm(
+            "Stop all active streams? This will turn off all LED effects."
+          )
+        ) {
+          await window.app.streamManager.stopAllStreams();
+        }
+      });
+    }
+
+    // Setup refresh button
+    const refreshBtn = document.getElementById("refresh-streams");
+    if (refreshBtn && window.app && window.app.streamManager) {
+      refreshBtn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        await window.app.streamManager.refresh();
+      });
+    }
+  }
+
   async checkHealth() {
     try {
       if (window.app && window.app.api) {
@@ -652,14 +903,19 @@ export class PageManager {
   }
 
   updateHealthStatus(text, className) {
-    const healthEl = document.getElementById("health") || document.getElementById("dashboard-health");
+    // Specifically target the dashboard health element
+    const healthEl = document.getElementById("dashboard-health");
     if (!healthEl) return;
 
-    const textEl = healthEl.querySelector(".status__text") || healthEl.querySelector(".status") || healthEl;
-    textEl.textContent = text;
+    const textEl = healthEl.querySelector(".status__text");
+    if (textEl) {
+      textEl.textContent = text;
+    }
 
-    const outer = healthEl.classList.contains("status") ? healthEl : healthEl.querySelector(".status") || healthEl;
-    outer.className = `status ${className}`;
+    const outer = healthEl.querySelector(".status");
+    if (outer) {
+      outer.className = `status ${className}`;
+    }
   }
 
   getPageFromHash() {

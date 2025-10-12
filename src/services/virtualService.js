@@ -125,27 +125,7 @@ export class VirtualService {
       }
     }
 
-    // Global overlap check across ALL virtuals
-    const virtuals = await readJson("virtuals");
-    for (const v of virtuals) {
-      if (v.id === newVirtual.id) continue; // skip self on update
-      for (const segA of v.segments || []) {
-        for (const segB of newVirtual.segments || []) {
-          if (segA.deviceId === segB.deviceId) {
-            if (
-              this.rangesOverlap(
-                Number(segA.start),
-                Number(segA.stop),
-                Number(segB.start),
-                Number(segB.stop)
-              )
-            ) {
-              return `Range overlaps with existing virtual ${v.id} on device ${segA.deviceId}`;
-            }
-          }
-        }
-      }
-    }
+    // Allow overlaps across different virtuals by design; only enforce within-virtual above
 
     return null;
   }

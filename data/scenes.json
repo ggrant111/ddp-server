@@ -1,76 +1,171 @@
 [
   {
-    "id": "testing ",
-    "name": "fp chromance test",
+    "id": "1st-scene",
+    "name": "1st scene",
     "entries": [
       {
-        "targetType": "virtual",
-        "targetId": "fp",
-        "effectId": "solid",
+        "targetType": "device",
+        "targetId": "Chromance",
+        "effectId": "theater_chase",
         "params": {
-          "color": "#ffffff",
-          "brightness": 1
+          "speed": 70,
+          "gap": 10,
+          "color": [
+            211,
+            13,
+            204
+          ],
+          "background": [
+            0,
+            255,
+            251
+          ],
+          "brightness": 200
         }
       },
       {
-        "targetType": "virtual",
-        "targetId": "f1",
-        "effectId": "rainbow_cycle",
+        "targetType": "device",
+        "targetId": "House",
+        "effectId": "larson_scanner",
         "params": {
-          "speed": 0.2,
-          "saturation": 1,
-          "brightness": 1,
-          "reverse": false,
-          "mirror": false
+          "speed": 100,
+          "tail": 3,
+          "color": [
+            255,
+            0,
+            208
+          ],
+          "brightness": 220,
+          "mirror": true,
+          "reverse": false
         }
       },
       {
-        "targetType": "virtual",
-        "targetId": "f2",
+        "targetType": "device",
+        "targetId": "Cabinets",
+        "effectId": "meteor_rain",
+        "params": {
+          "speed": 70,
+          "meteorSize": 31,
+          "trailDecay": 0.87,
+          "spacing": 0.01,
+          "color": [
+            80,
+            200,
+            255
+          ],
+          "brightness": 128,
+          "reverse": false
+        }
+      },
+      {
+        "targetType": "device",
+        "targetId": "Fireplace",
+        "effectId": "gradient_wave",
+        "params": {
+          "speed": 50,
+          "wavelength": 24,
+          "colorA": [
+            255,
+            0,
+            120
+          ],
+          "colorB": [
+            0,
+            180,
+            255
+          ],
+          "brightness": 255
+        }
+      }
+    ]
+  },
+  {
+    "id": "2nd",
+    "name": "2nd",
+    "entries": [
+      {
+        "targetType": "device",
+        "targetId": "Chromance",
         "effectId": "color_wipe",
         "params": {
-          "color": "#00ff88",
-          "backColor": "#000000",
-          "speed": 0.8,
-          "pingpong": true,
-          "reverse": false,
+          "speed": 18,
+          "pingPong": true,
           "mirror": true,
-          "brightness": 1
+          "color": [
+            241,
+            41,
+            255
+          ],
+          "background": [
+            0,
+            170,
+            255
+          ],
+          "brightness": 113
         }
       },
       {
-        "targetType": "virtual",
-        "targetId": "f3",
-        "effectId": "noise_flow",
+        "targetType": "device",
+        "targetId": "House",
+        "effectId": "color_wipe",
         "params": {
-          "speed": 0.4,
-          "scale": 0.9,
-          "colorA": "#ff0000",
-          "colorB": "#1e00ff",
-          "brightness": 1
+          "speed": 18,
+          "pingPong": true,
+          "mirror": true,
+          "color": [
+            241,
+            41,
+            255
+          ],
+          "background": [
+            0,
+            170,
+            255
+          ],
+          "brightness": 113
         }
       },
       {
-        "targetType": "virtual",
-        "targetId": "c1",
-        "effectId": "rainbow_cycle",
+        "targetType": "device",
+        "targetId": "Cabinets",
+        "effectId": "color_wipe",
         "params": {
-          "speed": 0.2,
-          "saturation": 1,
-          "brightness": 1,
-          "reverse": false,
-          "mirror": true
+          "speed": 18,
+          "pingPong": true,
+          "mirror": true,
+          "color": [
+            241,
+            41,
+            255
+          ],
+          "background": [
+            0,
+            170,
+            255
+          ],
+          "brightness": 113
         }
       },
       {
-        "targetType": "virtual",
-        "targetId": "c2",
-        "effectId": "fire",
+        "targetType": "device",
+        "targetId": "Fireplace",
+        "effectId": "color_wipe",
         "params": {
-          "intensity": 0.6,
-          "cooling": 0.45,
-          "flameHeight": 0.7,
-          "brightness": 1
+          "speed": 18,
+          "pingPong": true,
+          "mirror": true,
+          "color": [
+            241,
+            41,
+            255
+          ],
+          "background": [
+            0,
+            170,
+            255
+          ],
+          "brightness": 113
         }
       }
     ]

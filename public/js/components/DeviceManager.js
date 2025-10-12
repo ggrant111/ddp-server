@@ -87,7 +87,9 @@ export class DeviceManager {
         try {
           const device =
             this.devices.find((d) => d.id === id) || (await api.getDevice(id));
-          this.populateForm(device);
+          if (window.app && typeof window.app.openDeviceModal === "function") {
+            window.app.openDeviceModal(device);
+          }
         } catch (error) {
           alert("Failed to load device: " + error.message);
         }
@@ -106,6 +108,7 @@ export class DeviceManager {
   }
 
   async handleFormSubmit(formData) {
+    console.log("DeviceManager: handleFormSubmit called");
     const editingId = formData.get("editing");
     const deviceData = {
       name: formData.get("name"),
@@ -113,6 +116,7 @@ export class DeviceManager {
       numLeds: Number(formData.get("numLeds")),
     };
 
+    console.log("Device data:", deviceData);
     try {
       if (editingId) {
         await api.updateDevice(editingId, deviceData);

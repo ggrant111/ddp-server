@@ -3,12 +3,16 @@
  */
 import { sendDdpFrame } from "../../ddp.js";
 import { readJson } from "../storage/index.js";
+import { config } from "../config/index.js";
 
 export class RenderService {
   constructor(effectService) {
     this.effectService = effectService;
     this.isRunning = false;
     this.intervalId = null;
+    this._sseClients = new Set();
+    this._lastActiveSig = null;
+    this._lastSseSig = null;
   }
 
   start() {
@@ -69,6 +73,10 @@ export class RenderService {
           if (dev) await this.sendBlackToDevice(dev);
         }
       }
+
+      // Notify webhook about stream removal and SSE broadcast
+      this.emitStreamsWebhook("stopped", { key });
+      this.broadcastActive();
     } catch (e) {
       console.error("RenderService stopTarget error:", e);
     }
@@ -77,8 +85,8 @@ export class RenderService {
   /** Push an all-black frame to a single physical device */
   async sendBlackToDevice(device) {
     try {
-    const black = Buffer.alloc(device.numLeds * 3, 0);
-    await sendDdpFrame({ host: device.ip, rgbBuffer: black, port: 4048 });
+      const black = Buffer.alloc(device.numLeds * 3, 0);
+      await sendDdpFrame({ host: device.ip, rgbBuffer: black, port: 4048 });
     } catch (e) {
       console.error(`sendBlackToDevice error for ${device?.id}:`, e);
     }
@@ -89,6 +97,9 @@ export class RenderService {
     try {
       this.stop();
       console.log("RenderService: all streams halted");
+      // Emit full reset webhook and SSE broadcast
+      this.emitStreamsWebhook("stopped_all", {});
+      this.broadcastActive();
     } catch (e) {
       console.error("RenderService stopAll error:", e);
     }
@@ -107,6 +118,8 @@ export class RenderService {
 
       // Build one working frame per physical device
       const deviceFrames = this.ensureDeviceFrames(devices);
+      // Track which physical devices are actually touched this frame
+      const touchedDeviceIds = new Set();
 
       for (const [key, cfg] of Object.entries(this.effectService.active)) {
         const [targetType, targetId] = key.split(":");
@@ -122,6 +135,7 @@ export class RenderService {
             params || {}
           );
           this.blit(frame, deviceFrames[dev.id], 0);
+          touchedDeviceIds.add(dev.id);
         } else if (targetType === "virtual") {
           const v = virtualsById[targetId];
           if (!v) continue;
@@ -147,15 +161,22 @@ export class RenderService {
             const slice = this.copySlice(vFrame, cursor, segLen);
             cursor += segLen;
             this.blit(slice, deviceFrames[dev.id], seg.start);
+            touchedDeviceIds.add(dev.id);
           }
         }
       }
 
-      // Send exactly one packet per device per tick
-      for (const d of devices) {
-        const buf = Buffer.from(deviceFrames[d.id]);
-  await sendDdpFrame({ host: d.ip, rgbBuffer: buf, port: 4048 });
+      // Only send packets to devices that were actually touched this frame
+      for (const devId of touchedDeviceIds) {
+        const d = devicesById[devId];
+        if (!d) continue;
+        const buf = Buffer.from(deviceFrames[devId]);
+        await sendDdpFrame({ host: d.ip, rgbBuffer: buf, port: 4048 });
       }
+
+      // Emit webhook with current active summary once per tick if changed
+      this.maybeEmitActiveSnapshot();
+      this.maybeBroadcastActive();
     } catch (error) {
       console.error("Render loop error:", error);
       // Keep loop alive
@@ -168,6 +189,85 @@ export class RenderService {
       frames[d.id] = new Uint8Array(d.numLeds * 3); // zeros
     }
     return frames;
+  }
+
+  // ---- Webhook helpers ----
+  async emitStreamsWebhook(event, payload) {
+    try {
+      const url = config.webhooks?.streamsUrl;
+      if (!url) return;
+      const body = {
+        event,
+        ts: Date.now(),
+        payload,
+      };
+      await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(config.webhooks?.secret
+            ? { "X-Webhook-Secret": config.webhooks.secret }
+            : {}),
+        },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+    } catch {}
+  }
+
+  async maybeEmitActiveSnapshot() {
+    try {
+      const url = config.webhooks?.streamsUrl;
+      if (!url) return;
+      const active = this.effectService.active || {};
+      const sig = JSON.stringify(active);
+      if (sig === this._lastActiveSig) return;
+      this._lastActiveSig = sig;
+      await this.emitStreamsWebhook("active", { active });
+    } catch {}
+  }
+
+  // ---- SSE (browser) helpers ----
+  addSseClient(res) {
+    try {
+      this._sseClients.add(res);
+      const active = this.effectService.active || {};
+      const payload = `event: active\ndata: ${JSON.stringify({
+        active,
+        ts: Date.now(),
+      })}\n\n`;
+      res.write(payload);
+    } catch {}
+    return () => {
+      try {
+        this._sseClients.delete(res);
+      } catch {}
+    };
+  }
+  broadcastActive() {
+    try {
+      if (!this._sseClients.size) return;
+      const active = this.effectService.active || {};
+      const payload = `event: active\ndata: ${JSON.stringify({
+        active,
+        ts: Date.now(),
+      })}\n\n`;
+      for (const res of Array.from(this._sseClients)) {
+        try {
+          res.write(payload);
+        } catch {
+          this._sseClients.delete(res);
+        }
+      }
+    } catch {}
+  }
+  maybeBroadcastActive() {
+    try {
+      const active = this.effectService.active || {};
+      const sig = JSON.stringify(active);
+      if (sig === this._lastSseSig) return;
+      this._lastSseSig = sig;
+      this.broadcastActive();
+    } catch {}
   }
 
   blit(src, dst, dstOffset) {

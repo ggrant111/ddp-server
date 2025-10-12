@@ -189,6 +189,17 @@ export function makeScheduler(
           // apply effect or scene
           if (s.sceneId) {
             await activateScene(s.sceneId);
+          } else if (Array.isArray(s.targetIds) && s.targetIds.length > 0) {
+            for (const key of s.targetIds) {
+              const [tt, tid] = String(key).split(":");
+              if (!tt || !tid) continue;
+              await applyEffect({
+                targetType: tt,
+                targetId: tid,
+                effectId: s.effectId,
+                params: s.params || {},
+              });
+            }
           } else {
             await applyEffect({
               targetType: s.targetType,
@@ -216,10 +227,18 @@ export function makeScheduler(
               clearTimeout(pendingStops.get(s.id));
             }
             const to = setTimeout(async () => {
-              await stopEffect({
-                targetType: s.targetType,
-                targetId: s.targetId,
-              });
+              if (Array.isArray(s.targetIds) && s.targetIds.length > 0) {
+                for (const key of s.targetIds) {
+                  const [tt, tid] = String(key).split(":");
+                  if (!tt || !tid) continue;
+                  await stopEffect({ targetType: tt, targetId: tid });
+                }
+              } else {
+                await stopEffect({
+                  targetType: s.targetType,
+                  targetId: s.targetId,
+                });
+              }
               pendingStops.delete(s.id);
             }, dur * 1000);
             pendingStops.set(s.id, to);

@@ -128,7 +128,22 @@ export class ScheduleManager {
         const id = btn.dataset.editSched;
         try {
           const schedule = await api.getSchedule(id);
-          this.populateForm(schedule);
+          // Ensure the modal is open, then populate
+          if (
+            window.app &&
+            typeof window.app.openScheduleModal === "function"
+          ) {
+            window.app.openScheduleModal();
+          }
+          const tryFill = () => {
+            const form = document.getElementById("sched-form");
+            if (!form) {
+              return setTimeout(tryFill, 30);
+            }
+            // Also wait a tick for async scene/effect options to populate
+            setTimeout(() => this.populateForm(schedule), 30);
+          };
+          tryFill();
         } catch (error) {
           alert("Failed to load schedule: " + error.message);
         }
@@ -137,52 +152,175 @@ export class ScheduleManager {
   }
 
   populateForm(schedule) {
-    const form = document.getElementById("sched-form");
-    form.dataset.editing = schedule.id;
+    const ensureModalAndFill = () => {
+      const form = document.getElementById("sched-form");
+      if (!form) {
+        // Open modal and try again on next frame
+        if (window.app && typeof window.app.openScheduleModal === "function") {
+          window.app.openScheduleModal();
+        }
+        requestAnimationFrame(ensureModalAndFill);
+        return;
+      }
 
-    form.querySelector('[name="id"]').value = schedule.id;
-    form.querySelector('[name="id"]').disabled = true;
-    form.querySelector('[name="name"]').value = schedule.name || schedule.id;
-    form.querySelector('[name="sceneId"]').value = schedule.sceneId || "";
-    form.querySelector('[name="targetType"]').value =
-      schedule.targetType || "device";
+      // Editing marker
+      form.dataset.editing = schedule.id;
 
-    // Repopulate target list
-    const targetSelect = document.getElementById("sched-target");
-    targetSelect.innerHTML =
-      this.devices
-        .map((x) => `<option value="${x.id}">${x.name} (${x.id})</option>`)
-        .join("") +
-      this.virtuals
-        .map((x) => `<option value="${x.id}">[V] ${x.name} (${x.id})</option>`)
-        .join("");
+      const bySel = (sel) => form.querySelector(sel);
+      const setVal = (sel, v) => {
+        const el = bySel(sel);
+        if (el) el.value = v;
+      };
 
-    if (schedule.targetId) targetSelect.value = schedule.targetId;
+      setVal('[name="id"]', schedule.id);
+      const idEl = bySel('[name="id"]');
+      if (idEl) idEl.disabled = true;
+      setVal('[name="name"]', schedule.name || schedule.id);
+      setVal('[name="sceneId"]', schedule.sceneId || "");
 
-    document.getElementById("sched-effect").value = schedule.effectId || "";
-    document.getElementById("sched-mode").value = schedule.mode || "daily";
-    document.getElementById("sched-mode").dispatchEvent(new Event("change"));
+      // Mode and effect/scene
+      const modeSel = document.getElementById("sched-mode");
+      if (modeSel) {
+        modeSel.value = schedule.mode || "daily";
+        modeSel.dispatchEvent(new Event("change"));
+      }
+      const effSel = document.getElementById("sched-effect");
+      if (effSel) effSel.value = schedule.effectId || "";
+      const sceneSel = document.getElementById("sched-scene");
+      if (sceneSel) sceneSel.value = schedule.sceneId || "";
 
-    if (schedule.onceAt) {
-      form.querySelector('[name="onceAt"]').value = new Date(schedule.onceAt)
-        .toISOString()
-        .slice(0, 16);
-    }
-    if (schedule.dailyTime) {
-      form.querySelector('[name="dailyTime"]').value = schedule.dailyTime;
-    }
-    form.querySelector('[name="days"]').value = Array.isArray(schedule.days)
-      ? schedule.days.join(",")
-      : "";
-    form.querySelector('[name="intervalSec"]').value =
-      schedule.intervalSec || "";
-    form.querySelector('[name="durationSec"]').value =
-      schedule.durationSec || "";
-    form.querySelector('[name="enabled"]').checked = !!schedule.enabled;
+      // Target type/id (optional in modal depending on UI design)
+      setVal('[name="targetType"]', schedule.targetType || "device");
+      // Populate target pills when editing (supports new multi-target selection)
+      const tgtWrap = document.getElementById("sched-targets");
+      const tgtHidden = document.getElementById("sched-targets-hidden");
+      if (tgtWrap && tgtHidden) {
+        // Clear active states
+        tgtWrap
+          .querySelectorAll(".pill")
+          .forEach((p) => p.classList.remove("pill--active"));
+        const keys =
+          Array.isArray(schedule.targetIds) && schedule.targetIds.length
+            ? schedule.targetIds
+            : schedule.targetType && schedule.targetId
+            ? [`${schedule.targetType}:${schedule.targetId}`]
+            : [];
+        keys.forEach((key) => {
+          const pill = tgtWrap.querySelector(`[data-target="${key}"]`);
+          if (pill) pill.classList.add("pill--active");
+        });
+        // mirror into hidden inputs
+        tgtHidden.innerHTML = "";
+        keys.forEach((key) => {
+          const i = document.createElement("input");
+          i.type = "hidden";
+          i.name = "targetIds";
+          i.value = key;
+          tgtHidden.appendChild(i);
+        });
+      }
+
+      // Once mode date/time
+      if (schedule.onceAt) {
+        const d = new Date(schedule.onceAt);
+        const pad = (n) => String(n).padStart(2, "0");
+        const yyyy = d.getFullYear();
+        const mm = pad(d.getMonth() + 1);
+        const dd = pad(d.getDate());
+        const hh = d.getHours();
+        const m = d.getMinutes();
+        const am = hh < 12;
+        const hr12 = ((hh + 11) % 12) + 1;
+        const dateEl = document.getElementById("sched-once-date");
+        const oh = document.getElementById("sched-once-hour");
+        const om = document.getElementById("sched-once-min");
+        const wrap = document.getElementById("sched-once-ampm");
+        if (dateEl) dateEl.value = `${yyyy}-${mm}-${dd}`;
+        if (oh) oh.value = String(hr12);
+        if (om) om.value = String(m);
+        if (wrap) {
+          wrap
+            .querySelectorAll(".pill")
+            .forEach((p) => p.classList.remove("pill--active"));
+          const btn = wrap.querySelector(`[data-ampm="${am ? "AM" : "PM"}"]`);
+          if (btn) btn.classList.add("pill--active");
+          // update hidden
+          const hidden = document.getElementById("sched-once-time-hidden");
+          if (hidden) {
+            const hour24 = am ? hr12 % 12 : (hr12 % 12) + 12;
+            hidden.value = `${pad(hour24)}:${pad(m)}`;
+          }
+        }
+      }
+
+      // Daily time HH:MM to controls
+      if (schedule.dailyTime) {
+        const [HH, MM] = String(schedule.dailyTime).split(":");
+        const h = parseInt(HH, 10) || 0;
+        const m = parseInt(MM, 10) || 0;
+        const am = h < 12;
+        const hr12 = ((h + 11) % 12) + 1;
+        const dh = document.getElementById("sched-daily-hour");
+        const dm = document.getElementById("sched-daily-min");
+        const wrap = document.getElementById("sched-daily-ampm");
+        if (dh) dh.value = String(hr12);
+        if (dm) dm.value = String(m);
+        if (wrap) {
+          wrap
+            .querySelectorAll(".pill")
+            .forEach((p) => p.classList.remove("pill--active"));
+          const btn = wrap.querySelector(`[data-ampm="${am ? "AM" : "PM"}"]`);
+          if (btn) btn.classList.add("pill--active");
+          const hidden = document.getElementById("sched-daily-time-hidden");
+          const pad = (n) => String(n).padStart(2, "0");
+          if (hidden) {
+            const hour24 = am ? hr12 % 12 : (hr12 % 12) + 12;
+            hidden.value = `${pad(hour24)}:${pad(m)}`;
+          }
+        }
+      }
+
+      // Days (activate pills)
+      if (Array.isArray(schedule.days)) {
+        const wrap = document.getElementById("sched-days");
+        const hidden = document.getElementById("sched-days-hidden");
+        if (wrap) {
+          wrap.querySelectorAll(".pill").forEach((p) => {
+            const v = parseInt(p.getAttribute("data-day"), 10);
+            if (schedule.days.includes(v)) p.classList.add("pill--active");
+            else p.classList.remove("pill--active");
+          });
+        }
+        if (hidden) {
+          hidden.innerHTML = "";
+          schedule.days.forEach((v) => {
+            const i = document.createElement("input");
+            i.type = "hidden";
+            i.name = "days";
+            i.value = String(v);
+            hidden.appendChild(i);
+          });
+        }
+      }
+
+      setVal('[name="intervalSec"]', schedule.intervalSec || "");
+      setVal('[name="durationSec"]', schedule.durationSec || "");
+      const en = bySel('[name="enabled"]');
+      if (en) en.checked = !!schedule.enabled;
+    };
+
+    // Ensure modal exists, then fill
+    ensureModalAndFill();
   }
 
   async handleFormSubmit(formData) {
-    const editingId = formData.get("editing");
+    // When editing, the id input is disabled and not included in FormData.
+    // Read the editing id from the form's dataset instead.
+    const formEl = document.getElementById("sched-form");
+    const editingId =
+      (formEl && formEl.dataset && formEl.dataset.editing) ||
+      formData.get("editing") ||
+      "";
     const mode = formData.get("mode");
 
     const payload = {
@@ -201,17 +339,45 @@ export class ScheduleManager {
       })(),
       mode,
     };
+    // Collect multi-target selection if provided
+    if (typeof formData.getAll === "function") {
+      const keys = formData.getAll("targetIds");
+      if (Array.isArray(keys) && keys.length) {
+        payload.targetIds = keys;
+      }
+    }
 
     if (mode === "once") {
-      const dt = formData.get("onceAt");
-      payload.onceAt = dt ? new Date(dt).toISOString() : null;
+      // Support split date + time or single datetime
+      const dateOnly = formData.get("onceDate");
+      const timeOnly = formData.get("onceTime");
+      const dtSingle = formData.get("onceAt");
+      let iso = null;
+      if (dateOnly || timeOnly) {
+        const d = (dateOnly || "").trim();
+        const t = (timeOnly || "00:00").trim();
+        if (d) iso = new Date(`${d}T${t}:00`).toISOString();
+      } else if (dtSingle) {
+        iso = new Date(dtSingle).toISOString();
+      }
+      payload.onceAt = iso;
     } else if (mode === "daily") {
       payload.dailyTime = formData.get("dailyTime") || null;
-      payload.days = (formData.get("days") || "")
+      // Accept either comma-separated "days" or multiple checkbox inputs named "days"
+      const daysFromCsv = (formData.get("days") || "")
         .split(",")
         .map((x) => x.trim())
         .filter(Boolean)
         .map((x) => parseInt(x, 10));
+      const daysFromChecks =
+        typeof formData.getAll === "function"
+          ? formData
+              .getAll("days")
+              .map((v) => parseInt(String(v), 10))
+              .filter((n) => !Number.isNaN(n))
+          : [];
+      payload.days =
+        (daysFromChecks.length ? daysFromChecks : daysFromCsv) || [];
       if (!payload.days.length) delete payload.days;
     } else if (mode === "interval") {
       payload.intervalSec = Number(formData.get("intervalSec") || 0);
@@ -221,11 +387,15 @@ export class ScheduleManager {
     try {
       if (editingId) {
         await api.updateSchedule(editingId, payload);
-        delete formData.editing;
-        document
-          .getElementById("sched-form")
-          .querySelector('[name="id"]').disabled = false;
+        const f = document.getElementById("sched-form");
+        if (f) {
+          const idInput = f.querySelector('[name="id"]');
+          if (idInput) idInput.disabled = false;
+          // clear editing marker
+          delete f.dataset.editing;
+        }
       } else {
+        // Creating: the id input is enabled and required
         payload.id = formData.get("id");
         await api.createSchedule(payload);
       }

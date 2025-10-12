@@ -13,9 +13,17 @@ export class VirtualManager {
   async refresh() {
     try {
       this.virtuals = await api.getVirtuals();
+
+      // Ensure we have a valid container reference
+      if (!this.container) {
+        this.container = document.getElementById("virtuals");
+      }
+
       if (this.container) {
         this.render();
         this.attachEventListeners();
+      } else {
+        console.warn("VirtualManager: Container not found during refresh");
       }
     } catch (error) {
       console.error("Failed to refresh virtuals:", error);
@@ -27,6 +35,11 @@ export class VirtualManager {
   }
 
   render() {
+    if (!this.container) {
+      console.warn("VirtualManager: Cannot render - container not found");
+      return;
+    }
+
     if (this.virtuals.length === 0) {
       this.container.innerHTML = `
         <div class="card-item__empty">
@@ -101,7 +114,10 @@ export class VirtualManager {
           const virtual =
             this.virtuals.find((v) => v.id === id) ||
             (await api.getVirtual(id));
-          this.populateForm(virtual);
+
+          if (window.app && typeof window.app.openVirtualModal === "function") {
+            window.app.openVirtualModal(virtual);
+          }
         } catch (error) {
           alert("Failed to load virtual: " + error.message);
         }
@@ -109,23 +125,40 @@ export class VirtualManager {
     });
   }
 
-  populateForm(virtual) {
+  async populateForm(virtual) {
     const form = document.getElementById("virtual-form");
+    if (!form) {
+      console.error("Virtual form not found. Make sure the modal is open.");
+      return;
+    }
+
     form.dataset.editing = virtual.id;
     form.querySelector('[name="id"]').value = virtual.id;
     form.querySelector('[name="id"]').disabled = true;
     form.querySelector('[name="name"]').value = virtual.name || virtual.id;
 
+    // Ensure devices are loaded before populating segments
+    if (!this.devices || this.devices.length === 0) {
+      try {
+        this.devices = await api.getDevices();
+      } catch (error) {
+        console.error("Failed to load devices for segment editing:", error);
+        this.devices = [];
+      }
+    }
+
     // Rebuild segments
     const segWrap = document.getElementById("segments");
-    segWrap.innerHTML = "";
-    virtual.segments.forEach((s) =>
-      this.addSegmentRow({
-        deviceId: s.deviceId,
-        start: s.start,
-        stop: s.stop,
-      })
-    );
+    if (segWrap) {
+      segWrap.innerHTML = "";
+      virtual.segments.forEach((s) =>
+        this.addSegmentRow({
+          deviceId: s.deviceId,
+          start: s.start,
+          stop: s.stop,
+        })
+      );
+    }
   }
 
   addSegmentRow(data = { deviceId: "", start: "", stop: "" }) {
@@ -156,12 +189,12 @@ export class VirtualManager {
     `;
     // Make the segment row keyboard-focusable and allow Enter/Space to focus first control
     div.tabIndex = 0;
-    div.setAttribute('role', 'group');
-    div.setAttribute('aria-label', 'Segment');
+    div.setAttribute("role", "group");
+    div.setAttribute("aria-label", "Segment");
     div.onkeydown = (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        const first = div.querySelector('select, input');
+        const first = div.querySelector("select, input");
         if (first) first.focus();
       }
     };
@@ -169,10 +202,12 @@ export class VirtualManager {
   }
 
   async handleFormSubmit(formData) {
+    console.log("VirtualManager: handleFormSubmit called");
     const editingId = formData.get("editing");
     const id = formData.get("id");
     const name = formData.get("name");
 
+    console.log("Virtual data:", { editingId, id, name });
     // Collect segments
     const rows = document.querySelectorAll("#segments .form__group");
     const segments = [];

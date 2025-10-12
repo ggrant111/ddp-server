@@ -25,6 +25,7 @@ import schedulesRouter from "./routes/schedules.js";
 import ddpRouter from "./routes/ddp.js";
 import playRouter from "./routes/play.js";
 import streamsRouter from "./routes/streams.js";
+import previewRouter from "./routes/preview.js";
 
 // Scheduler
 import { makeScheduler } from "../scheduler.js";
@@ -49,11 +50,14 @@ app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 // ---------- Initialize effects & services BEFORE routers ----------
 registerBuiltInEffects(effectService);
+await effectService.loadActive?.();
 const renderService = new RenderService(effectService);
 
 // Expose singletons for all routers
 app.locals.effectService = effectService;
 app.locals.renderService = renderService;
+// Expose app on global for modules that don't have req context but need ensureRunning
+globalThis.__app = app;
 
 console.log(
   "Effects registered:",
@@ -69,6 +73,7 @@ app.use("/api/schedules", schedulesRouter);
 app.use("/api/send", ddpRouter);
 app.use("/api/streams", streamsRouter);
 app.use("/api/play", playRouter);
+app.use("/api/preview", previewRouter);
 
 // Backward compatibility DDP routes
 app.use("/ddp", ddpRouter);

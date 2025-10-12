@@ -63,7 +63,9 @@ router.delete("/:id", async (req, res) => {
 // POST /api/scenes/:id/activate
 router.post("/:id/activate", async (req, res) => {
   try {
-    const { effectService } = await import("./effects.js");
+    const effectService = req.app.locals.effectService;
+    if (!effectService)
+      return res.status(500).json({ error: "effectService not initialized" });
     const result = await sceneService.activateScene(
       req.params.id,
       effectService
@@ -78,7 +80,9 @@ router.post("/:id/activate", async (req, res) => {
 // POST /api/scenes/save-active
 router.post("/save-active", async (req, res) => {
   try {
-    const { effectService } = await import("./effects.js");
+    const effectService = req.app.locals.effectService;
+    if (!effectService)
+      return res.status(500).json({ error: "effectService not initialized" });
     const { id, name } = req.body;
     const scene = await sceneService.saveFromActive(effectService, id, name);
     res.json(scene);

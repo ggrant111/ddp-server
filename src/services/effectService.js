@@ -1,4 +1,6 @@
 // services/effectService.js
+import { writeJson, readJson } from "../storage/index.js";
+
 export class EffectService {
   constructor() {
     this.effects = []; // [{ id, name, defaults, render() }]
@@ -22,7 +24,22 @@ export class EffectService {
   targetKey(type, id) {
     return `${type}:${id}`;
   }
-  async saveActive() {} // no-op; wire to disk if you like
+  async saveActive() {
+    try {
+      await writeJson("active", this.active || {});
+    } catch (e) {
+      // swallow to avoid breaking render loop, but log once
+      console.warn("Failed to persist active map:", e?.message || e);
+    }
+  }
+  async loadActive() {
+    try {
+      const data = await readJson("active");
+      if (data && typeof data === "object" && !Array.isArray(data)) {
+        this.active = data;
+      }
+    } catch {}
+  }
 }
 
 // Singleton

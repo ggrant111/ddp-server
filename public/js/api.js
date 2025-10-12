@@ -84,18 +84,31 @@ export class ApiClient {
     return this.request("/api/effects/active");
   }
 
+  async previewEffect(effectId, params, n = 60, t = 0) {
+    return this.request("/api/effects/preview", {
+      method: "POST",
+      body: JSON.stringify({ effectId, params, n, t }),
+    });
+  }
+
   async applyEffect(targetType, targetId, effectId, params) {
-    return this.request("/api/effects/apply", {
+    // Use unified play endpoint
+    return this.request("/api/play", {
       method: "POST",
       body: JSON.stringify({ targetType, targetId, effectId, params }),
     });
   }
 
   async stopEffect(targetType, targetId) {
-    return this.request("/api/effects/stop", {
-      method: "POST",
-      body: JSON.stringify({ targetType, targetId }),
-    });
+    // Stop via streams endpoint so Streams UI stays in sync
+    return this.request(
+      `/api/streams/${encodeURIComponent(targetType)}/${encodeURIComponent(
+        targetId
+      )}`,
+      {
+        method: "DELETE",
+      }
+    );
   }
 
   // Scenes API
@@ -185,6 +198,70 @@ export class ApiClient {
     return this.request("/api/send/virtual-frame", {
       method: "POST",
       body: JSON.stringify({ virtualId, rgbBase64, port }),
+    });
+  }
+
+  // Streams API
+  async getStreams() {
+    try {
+      return await this.request("/api/streams");
+    } catch (e) {
+      // Fallback for servers without /api/streams: synthesize from /api/effects/active
+      try {
+        const [activeResp, devices, virtuals] = await Promise.all([
+          this.getActiveEffects(),
+          this.getDevices(),
+          this.getVirtuals(),
+        ]);
+        const active = (activeResp && activeResp.active) || activeResp || {};
+        const devicesById = Object.fromEntries(devices.map((d) => [d.id, d]));
+        const virtualsById = Object.fromEntries(virtuals.map((v) => [v.id, v]));
+        const streams = Object.entries(active || {}).map(([key, cfg]) => {
+          const [targetType, targetId] = key.split(":");
+          let devicesTouched = [];
+          let leds = 0;
+          if (targetType === "device" && devicesById[targetId]) {
+            devicesTouched = [targetId];
+            leds = devicesById[targetId].numLeds || 0;
+          } else if (targetType === "virtual" && virtualsById[targetId]) {
+            const v = virtualsById[targetId];
+            const segs = Array.isArray(v.segments) ? v.segments : [];
+            devicesTouched = [...new Set(segs.map((s) => s.deviceId))];
+            leds = segs.reduce((a, s) => a + Math.max(0, s.stop - s.start), 0);
+          }
+          return {
+            key,
+            targetType,
+            targetId,
+            effectId: cfg.effectId,
+            params: cfg.params || {},
+            devicesTouched,
+            leds,
+            startedAt: cfg.startedAt || null,
+          };
+        });
+        return { ok: true, streams };
+      } catch {
+        throw e;
+      }
+    }
+  }
+
+  async stopStream(targetType, targetId) {
+    return this.request(`/api/streams/${targetType}/${targetId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async stopAllStreams() {
+    return this.request("/api/streams", {
+      method: "DELETE",
+    });
+  }
+
+  async stopAllStreamsPost() {
+    return this.request("/api/streams/stop-all", {
+      method: "POST",
     });
   }
 

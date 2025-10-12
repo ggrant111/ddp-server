@@ -112,27 +112,7 @@ async function validateVirtual(newVirtual) {
     }
   }
 
-  // global overlap check across ALL virtuals
-  const virtuals = await readJson("virtuals");
-  for (const v of virtuals) {
-    if (v.id === newVirtual.id) continue; // skip self on update
-    for (const segA of v.segments || []) {
-      for (const segB of newVirtual.segments || []) {
-        if (segA.deviceId === segB.deviceId) {
-          if (
-            rangesOverlap(
-              Number(segA.start),
-              Number(segA.stop),
-              Number(segB.start),
-              Number(segB.stop)
-            )
-          ) {
-            return `Range overlaps with existing virtual ${v.id} on device ${segA.deviceId}`;
-          }
-        }
-      }
-    }
-  }
+  // Allow overlaps across different virtuals; runtime prevents concurrent overlapping streams
 
   return null;
 }
@@ -182,8 +162,8 @@ app.post("/ddp/fullframe", async (req, res) => {
     const { ip, port = 4048, rgbBase64 } = req.body || {};
     if (!ip || !rgbBase64)
       return res.status(400).json({ error: "ip and rgbBase64 are required" });
-  const rgb = Buffer.from(rgbBase64, "base64");
-  await sendDdpFrame({ host: ip, rgbBuffer: rgb, port });
+    const rgb = Buffer.from(rgbBase64, "base64");
+    await sendDdpFrame({ host: ip, rgbBuffer: rgb, port });
     res.json({ ok: true, bytes: rgb.length });
   } catch (e) {
     res.status(500).json({ error: String(e) });
@@ -221,7 +201,12 @@ app.post("/api/send/device-frame", async (req, res) => {
     if (!dev)
       return res.status(404).json({ error: `Device not found: ${deviceId}` });
     const rgb = Buffer.from(rgbBase64, "base64");
-    await sendDdpFrame({ host: dev.ip, rgbBuffer: rgb, port, baseOffset: Number(offset) || 0 });
+    await sendDdpFrame({
+      host: dev.ip,
+      rgbBuffer: rgb,
+      port,
+      baseOffset: Number(offset) || 0,
+    });
     res.json({
       ok: true,
       bytes: rgb.length,
@@ -269,9 +254,14 @@ app.post("/api/send/virtual-frame", async (req, res) => {
       const dev = byId[seg.deviceId];
       if (!dev) continue;
       const segLen = seg.stop - seg.start;
-  const slice = rgb.subarray(cursor, cursor + segLen * 3);
-  cursor += segLen * 3;
-  await sendDdpFrame({ host: dev.ip, rgbBuffer: slice, port, baseOffset: seg.start });
+      const slice = rgb.subarray(cursor, cursor + segLen * 3);
+      cursor += segLen * 3;
+      await sendDdpFrame({
+        host: dev.ip,
+        rgbBuffer: slice,
+        port,
+        baseOffset: seg.start,
+      });
     }
 
     res.json({ ok: true, totalBytes: rgb.length, totalLeds });
@@ -319,13 +309,21 @@ app.post("/api/effects/apply", async (req, res) => {
   const effectIdRaw = body.effectId;
   const params = body.params || {};
 
-  const targetType = targetTypeRaw ? String(targetTypeRaw).trim().toLowerCase() : "";
+  const targetType = targetTypeRaw
+    ? String(targetTypeRaw).trim().toLowerCase()
+    : "";
   const targetId = targetIdRaw ? String(targetIdRaw).trim() : "";
   const effectId = effectIdRaw ? String(effectIdRaw).trim() : "";
 
   if (!targetType || !targetId || !effectId) {
-    console.warn("Invalid /api/effects/apply payload:", { targetTypeRaw, targetIdRaw, effectIdRaw });
-    return res.status(400).json({ error: "targetType, targetId, effectId required" });
+    console.warn("Invalid /api/effects/apply payload:", {
+      targetTypeRaw,
+      targetIdRaw,
+      effectIdRaw,
+    });
+    return res
+      .status(400)
+      .json({ error: "targetType, targetId, effectId required" });
   }
 
   const key = targetKey(targetType, targetId);
@@ -348,7 +346,12 @@ app.post("/api/effects/stop", async (req, res) => {
 
 async function sendToDeviceBuffer(device, buf, offset = 0, port = 4048) {
   const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf); // <-- convert here
-  await sendDdpFrame({ host: device.ip, rgbBuffer: b, port, baseOffset: offset });
+  await sendDdpFrame({
+    host: device.ip,
+    rgbBuffer: b,
+    port,
+    baseOffset: offset,
+  });
 }
 
 async function sendToVirtualBuffer(virtual, devicesById, buf, port = 4048) {
@@ -363,7 +366,6 @@ async function sendToVirtualBuffer(virtual, devicesById, buf, port = 4048) {
     await sendToDeviceBuffer(dev, b, seg.start, port);
   }
 }
-
 
 // ---- Per-device compositor helpers ----
 function ensureDeviceFrames(devices) {
@@ -407,7 +409,6 @@ setInterval(async () => {
         if (!dev) continue;
         const frame = renderEffect(effectId, dev.numLeds, t, params || {});
         blit(frame, deviceFrames[dev.id], 0);
-
       } else if (tt === "virtual") {
         const v = virtualsById[id];
         if (!v) continue;
@@ -471,11 +472,17 @@ app.post("/api/scenes/:id/activate", async (req, res) => {
   // Replace active state with scene's entries
   const nextActive = {};
   for (const ent of sc.entries) {
-    const tt = ent.targetType ? String(ent.targetType).trim().toLowerCase() : "";
+    const tt = ent.targetType
+      ? String(ent.targetType).trim().toLowerCase()
+      : "";
     const tid = ent.targetId ? String(ent.targetId).trim() : "";
     const ef = ent.effectId ? String(ent.effectId).trim() : "";
     if (!tt || !tid || !ef) {
-      console.warn("Skipping invalid scene entry when activating scene", sc.id, ent);
+      console.warn(
+        "Skipping invalid scene entry when activating scene",
+        sc.id,
+        ent
+      );
       continue;
     }
     const key = targetKey(tt, tid);
@@ -514,11 +521,17 @@ async function activateSceneNow(sceneId) {
   if (!sc) throw new Error("scene not found: " + sceneId);
   const nextActive = {};
   for (const ent of sc.entries) {
-    const tt = ent.targetType ? String(ent.targetType).trim().toLowerCase() : "";
+    const tt = ent.targetType
+      ? String(ent.targetType).trim().toLowerCase()
+      : "";
     const tid = ent.targetId ? String(ent.targetId).trim() : "";
     const ef = ent.effectId ? String(ent.effectId).trim() : "";
     if (!tt || !tid || !ef) {
-      console.warn("Skipping invalid scene entry when activating scene now", sc.id, ent);
+      console.warn(
+        "Skipping invalid scene entry when activating scene now",
+        sc.id,
+        ent
+      );
       continue;
     }
     const key = targetKey(tt, tid);

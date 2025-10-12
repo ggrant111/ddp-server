@@ -77,8 +77,15 @@ export class Modal {
       firstInput.focus();
     }
 
-    // Store close callback
-    this.onClose = onClose;
+    // Invoke the provided callback after the modal is rendered (treat as onOpen)
+    if (typeof onClose === "function") {
+      // Ensure DOM is painted before running hook
+      setTimeout(() => {
+        try {
+          onClose();
+        } catch (_) {}
+      }, 0);
+    }
   }
 
   close() {
@@ -87,12 +94,6 @@ export class Modal {
     this.overlay.classList.remove("modal-overlay--open");
     this.modal.classList.remove("modal--open");
     this.isOpen = false;
-
-    // Call close callback if provided
-    if (this.onClose) {
-      this.onClose();
-      this.onClose = null;
-    }
   }
 
   isModalOpen() {
